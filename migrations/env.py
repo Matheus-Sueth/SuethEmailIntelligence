@@ -1,5 +1,3 @@
-from logging.config import fileConfig
-
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 from sqlmodel import SQLModel
@@ -8,10 +6,6 @@ from app.config import get_settings
 from app.modules.processing import models as _processing_models  # noqa: F401
 
 config = context.config
-if config.config_file_name:
-    # No logging sections in our minimal alembic.ini; avoid fileConfig.
-    pass
-
 target_metadata = SQLModel.metadata
 config.set_main_option("sqlalchemy.url", get_settings().database_url.replace("%", "%%"))
 
