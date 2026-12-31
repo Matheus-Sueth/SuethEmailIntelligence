@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout exact commit using native Git
+        env:
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          case "$SOURCE_SHA" in
+            *[!0-9a-f]*) exit 1 ;;
+          esac
+          case "${#SOURCE_SHA}" in
+            64) format=sha256 ;;
+            40) format=sha1 ;;
+            *) exit 1 ;;
+          esac
+          git init --object-format="$format" "$GITHUB_WORKSPACE"
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch --no-tags --depth=1 origin "$SOURCE_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Lint
+        run: ruff check .
+      - name: Compile
+        run: python -m compileall -q app migrations tests
+      - name: Unit tests
+        run: pytest -q
+      - name: Validate Docker Compose
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+      - name: Start six-container foundation
+        timeout-minutes: 15
+        run: |
+          docker compose up --build -d --wait --wait-timeout 300
+          docker compose ps
+      - name: Verify runtime dependencies and migration
+        timeout-minutes: 3
+        run: |
+          curl --fail --silent --show-error http://127.0.0.1:8000/health/ready
+          docker compose exec -T app alembic current | grep '0001'
+          docker compose exec -T app python -c "from app.core.health import check_dependencies; s=check_dependencies(); assert all(s[k]=='ok' for k in ('mysql','redis','ollama')), s"
+          for attempt in $(seq 1 30); do
+            if docker compose exec -T redis redis-cli EXISTS service:worker:heartbeat | grep -qx 1; then
+              exit 0
+            fi
+            sleep 3
+          done
+          exit 1
+      - name: Verify persistence across container recreation
+        timeout-minutes: 5
+        run: |
+          docker compose exec -T app python -c "from app.core.database import engine; from app.modules.processing.models import ProcessingJob; from sqlmodel import Session; s=Session(engine); s.add(ProcessingJob(id='ci-persistence',job_type='smoke')); s.commit(); s.close()"
+          docker compose exec -T redis redis-cli SET ci:persistence verified
+          docker compose down
+          docker compose up -d --wait --wait-timeout 180
+          docker compose exec -T app python -c "from app.core.database import engine; from app.modules.processing.models import ProcessingJob; from sqlmodel import Session; s=Session(engine); assert s.get(ProcessingJob,'ci-persistence') is not None; s.close()"
+          docker compose exec -T redis redis-cli GET ci:persistence | grep -qx verified
+          curl --fail --silent --show-error http://127.0.0.1:8000/health/ready
+      - name: Verify local model inference
+        timeout-minutes: 20
+        run: |
+          docker compose exec -T ollama ollama pull qwen2.5-coder:3b
+          docker compose exec -T app python -c "import httpx; from app.config import get_settings; s=get_settings(); r=httpx.post(s.ollama_url+'/api/generate',json={'model':s.ollama_model,'prompt':'Return the word OK.','stream':False,'options':{'num_ctx':2048,'num_predict':16,'temperature':0}},timeout=300); r.raise_for_status(); d=r.json(); assert d.get('done') and d.get('response','').strip(), d; print('Local inference completed')"
+      - name: Runtime diagnostics
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --tail=80
+      - name: Stop test environment
+        if: always()
+        run: docker compose down -v --remove-orphans

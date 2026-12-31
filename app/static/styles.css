@@ -1,0 +1,8 @@
+:root { color-scheme: dark; font-family: system-ui, -apple-system, Segoe UI, sans-serif; }
+body { background: #10151f; color: #ebf1fa; margin: 0; }
+.container { max-width: 720px; margin: 12vh auto; padding: 2rem; }
+.label { letter-spacing: .1em; text-transform: uppercase; color: #91a7c2; font-size: .8rem; }
+h1 { font-size: clamp(2rem, 5vw, 3.5rem); line-height: 1.05; }
+p { line-height: 1.6; color: #b5c3d5; }
+a { color: #8fbdff; }
+li { padding: .35rem 0; }
