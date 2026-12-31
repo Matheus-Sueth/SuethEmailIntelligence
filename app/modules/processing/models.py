@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from sqlmodel import Field, SQLModel
+from sqlalchemy import JSON, Text\nfrom sqlmodel import Field, SQLModel
 
 
 def utc_now() -> datetime:
@@ -23,9 +23,9 @@ class EmailRecord(SQLModel, table=True):
 
     id: str = Field(default_factory=lambda: str(uuid4()), primary_key=True, max_length=36)
     message_id: str | None = Field(default=None, max_length=998)
-    subject: str = Field(default="", max_length=65535)
+    subject: str = Field(default="", sa_type=Text)
     sender: str = Field(default="", max_length=320, index=True)
-    recipients_json: list[str] = Field(default_factory=list, sa_type=__import__("sqlalchemy").JSON)
+    recipients_json: list[str] = Field(default_factory=list, sa_type=JSON)
     sent_at: datetime | None = Field(default=None)
     body_text: str = Field(default="")
     content_hash: str = Field(index=True, unique=True, max_length=64)
