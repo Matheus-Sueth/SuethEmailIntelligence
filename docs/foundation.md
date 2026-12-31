@@ -13,3 +13,4 @@ Not yet implemented: Outlook MCP, EML/JSON import, real email queues, user authe
 - No runtime performance measurements on the target computer.
 - Python dependency ranges and Docker image tags require lock/digest pinning before a release intended for reproducible external deployments.
 - Docker Compose deployment is localhost-oriented and not a public multiuser service.
+\n## V0.6.1 initial import engine\n\nAdded EML parsing via Python email package, JSON object/array parsing, UTC date normalization, sender/recipient normalization, HTML-to-text fallback, SHA-256 content fingerprint deduplication, 10 MiB file limit, 1000-message JSON limit, SQLModel EmailRecord, Alembic revision 0002 and raw-body endpoint POST /api/v1/imports?filename=... . Attachments are skipped, not extracted. No Outlook connection or AI processing.\n
