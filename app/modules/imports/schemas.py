@@ -59,7 +59,7 @@ def _record(data: dict[str, Any], raw: bytes) -> dict[str, Any]:
         "message_id": str(data.get("message_id") or data.get("messageId") or "").strip() or None,
         "subject": str(data.get("subject") or "").strip(),
         "sender": _addresses(str(sender))[0] if _addresses(str(sender)) else "",
-        "recipients": _addresses(recipients if isinstance(recipients, list) else str(recipients)),
+        "recipients_json": _addresses(recipients if isinstance(recipients, list) else str(recipients)),
         "sent_at": _parse_datetime(str(data.get("date") or data.get("sent_at") or "")),
         "body_text": str(body).strip(),
         "content_hash": sha256(raw).hexdigest(),
