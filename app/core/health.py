@@ -1,6 +1,7 @@
-from sqlalchemy import text
-from redis.exceptions import RedisError
 import httpx
+from redis.exceptions import RedisError
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import get_settings
 from app.core.database import engine
@@ -13,7 +14,7 @@ def check_dependencies() -> dict[str, str]:
         with engine.connect() as connection:
             connection.execute(text("SELECT 1"))
         statuses["mysql"] = "ok"
-    except Exception:
+    except SQLAlchemyError:
         statuses["mysql"] = "unavailable"
 
     try:
