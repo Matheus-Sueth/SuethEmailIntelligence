@@ -61,6 +61,21 @@ jobs:
             sleep 3
           done
           exit 1
+      - name: Verify persistence across container recreation
+        timeout-minutes: 5
+        run: |
+          docker compose exec -T app python -c "from app.core.database import engine; from app.modules.processing.models import ProcessingJob; from sqlmodel import Session; s=Session(engine); s.add(ProcessingJob(id='ci-persistence',job_type='smoke')); s.commit(); s.close()"
+          docker compose exec -T redis redis-cli SET ci:persistence verified
+          docker compose down
+          docker compose up -d --wait --wait-timeout 180
+          docker compose exec -T app python -c "from app.core.database import engine; from app.modules.processing.models import ProcessingJob; from sqlmodel import Session; s=Session(engine); assert s.get(ProcessingJob,'ci-persistence') is not None; s.close()"
+          docker compose exec -T redis redis-cli GET ci:persistence | grep -qx verified
+          curl --fail --silent --show-error http://127.0.0.1:8000/health/ready
+      - name: Verify local model inference
+        timeout-minutes: 20
+        run: |
+          docker compose exec -T ollama ollama pull qwen2.5-coder:3b
+          docker compose exec -T app python -c "import httpx; from app.config import get_settings; s=get_settings(); r=httpx.post(s.ollama_url+'/api/generate',json={'model':s.ollama_model,'prompt':'Return the word OK.','stream':False,'options':{'num_ctx':2048,'num_predict':16,'temperature':0}},timeout=300); r.raise_for_status(); d=r.json(); assert d.get('done') and d.get('response','').strip(), d; print('Local inference completed')"
       - name: Runtime diagnostics
         if: failure()
         run: |
