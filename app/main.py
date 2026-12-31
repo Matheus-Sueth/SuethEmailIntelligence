@@ -1,10 +1,10 @@
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Query
 from fastapi.responses import HTMLResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.staticfiles import StaticFiles\nfrom sqlmodel import Session
 from fastapi.templating import Jinja2Templates
 
 from app.config import get_settings
-from app.core.health import check_dependencies
+from app.core.database import engine\nfrom app.core.health import check_dependencies\nfrom app.modules.imports.service import import_content
 
 app = FastAPI(title="Sueth Email Intelligence", version="0.6.0")
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
@@ -55,3 +55,16 @@ def ready() -> dict[str, object]:
 @app.get("/health/dependencies")
 def dependencies() -> dict[str, object]:
     return {"dependencies": check_dependencies()}
+
+
+@app.post("/api/v1/imports")
+async def import_emails(
+    request: Request,
+    filename: str = Query(min_length=1, max_length=255),
+) -> dict[str, int]:
+    content = await request.body()
+    try:
+        with Session(engine) as session:
+            return import_content(session, filename, content)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
