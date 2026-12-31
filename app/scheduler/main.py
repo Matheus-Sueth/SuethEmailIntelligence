@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from apscheduler.schedulers.blocking import BlockingScheduler
 
@@ -21,7 +21,7 @@ def main() -> None:
         enqueue_heartbeat,
         trigger="interval",
         seconds=get_settings().scheduler_heartbeat_seconds,
-        next_run_time=datetime.now(timezone.utc),
+        next_run_time=datetime.now(UTC),
         id="worker-heartbeat",
         max_instances=1,
         coalesce=True,
