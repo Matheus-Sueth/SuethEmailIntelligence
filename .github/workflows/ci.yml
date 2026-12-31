@@ -43,3 +43,29 @@ jobs:
         run: |
           cp .env.example .env
           docker compose config --quiet
+      - name: Start six-container foundation
+        timeout-minutes: 15
+        run: |
+          docker compose up --build -d --wait --wait-timeout 300
+          docker compose ps
+      - name: Verify runtime dependencies and migration
+        timeout-minutes: 3
+        run: |
+          curl --fail --silent --show-error http://127.0.0.1:8000/health/ready
+          docker compose exec -T app alembic current | grep '0001'
+          docker compose exec -T app python -c "from app.core.health import check_dependencies; s=check_dependencies(); assert all(s[k]=='ok' for k in ('mysql','redis','ollama')), s"
+          for attempt in $(seq 1 30); do
+            if docker compose exec -T redis redis-cli EXISTS service:worker:heartbeat | grep -qx 1; then
+              exit 0
+            fi
+            sleep 3
+          done
+          exit 1
+      - name: Runtime diagnostics
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --tail=80
+      - name: Stop test environment
+        if: always()
+        run: docker compose down -v --remove-orphans
