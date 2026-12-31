@@ -6,20 +6,20 @@ from fastapi.templating import Jinja2Templates
 from app.config import get_settings
 from app.core.database import engine\nfrom app.core.health import check_dependencies\nfrom app.modules.imports.service import import_content
 
-app = FastAPI(title="Sueth Email Intelligence", version="0.6.0")
+app = FastAPI(title="Sueth Email Intelligence", version="0.6.1")
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 templates = Jinja2Templates(directory="app/templates")
 
 TRANSLATIONS = {
     "pt-BR": {
         "heading": "Sueth Email Intelligence",
-        "intro": "Fundação técnica V0.6.0. Importação de e-mails e IA ainda não disponíveis.",
+        "intro": "Importação inicial de arquivos EML e JSON disponível.",
         "health": "Status dos serviços",
         "language": "English",
     },
     "en-US": {
         "heading": "Sueth Email Intelligence",
-        "intro": "Technical foundation V0.6.0. Email imports and AI are not available yet.",
+        "intro": "Initial EML and JSON file import is available.",
         "health": "Service status",
         "language": "Português",
     },
