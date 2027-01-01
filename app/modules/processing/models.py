@@ -23,7 +23,7 @@ class EmailConversation(SQLModel, table=True):
     __tablename__ = "email_conversations"
 
     id: str = Field(default_factory=lambda: str(uuid4()), primary_key=True, max_length=36)
-    source_conversation_id: str = Field(max_length=998, unique=True, index=True)
+    source_conversation_id: str = Field(max_length=512, unique=True, index=True)
     summary: str | None = Field(default=None, sa_type=Text)
     summary_model: str | None = Field(default=None, max_length=128)
     summary_prompt_version: str | None = Field(default=None, max_length=32)
