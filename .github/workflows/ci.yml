@@ -72,7 +72,7 @@ jobs:
               curl --fail --silent --show-error -X POST --data-binary "@/tmp/email-poc/$i.json" "http://127.0.0.1:8000/api/v1/imports?filename=$i.json"
             fi
           done
-          docker compose exec -T app python -c "from sqlalchemy import func; from sqlalchemy import func; from sqlmodel import Session,select; from app.core.database import engine; from app.modules.processing.models import EmailRecord; s=Session(engine); n=s.exec(select(func.count()).select_from(EmailRecord).where(EmailRecord.sender.like('poc-%@example.test'))).one(); assert n==100, f'Expected 100 imported records, got {n}'; s.close()"
+          docker compose exec -T app python -c "from sqlalchemy import func; from sqlmodel import Session,select; from app.core.database import engine; from app.modules.processing.models import EmailRecord; s=Session(engine); n=s.exec(select(func.count()).select_from(EmailRecord).where(EmailRecord.sender.like('poc-%@example.test'))).one(); assert n==100, f'Expected 100 imported records, got {n}'; s.close()"
           curl --fail --silent --show-error -X POST --data-binary @/tmp/email-poc/1.json "http://127.0.0.1:8000/api/v1/imports?filename=1.json" | grep -q '"duplicates":1'
       - name: Verify persistence across container recreation
         timeout-minutes: 5
