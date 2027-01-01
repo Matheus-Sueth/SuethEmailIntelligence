@@ -57,3 +57,16 @@ def test_parse_eml_rejects_unknown_charset() -> None:
         assert "charset" in str(exc)
     else:
         raise AssertionError("Unknown MIME charset must be rejected")
+
+
+def test_parse_eml_ignores_non_text_top_level_payload() -> None:
+    raw = (
+        b"From: sender@example.com\\r\\n"
+        b"Subject: Attachment only\\r\\n"
+        b"Content-Type: application/octet-stream\\r\\n"
+        b"Content-Transfer-Encoding: base64\\r\\n\\r\\n"
+        b"SGVsbG8="
+    )
+    parsed = parse_eml(raw)
+    assert parsed["body_text"] == ""
+    assert parsed["subject"] == "Attachment only"
