@@ -3,6 +3,7 @@ import logging
 from sqlmodel import Session, select
 
 from app.modules.imports.schemas import parse_eml, parse_json
+from app.config import get_settings
 from app.modules.analysis.queue import enqueue_email_analysis
 from app.modules.processing.models import EmailRecord
 
@@ -41,9 +42,10 @@ def import_content(session: Session, filename: str, content: bytes) -> dict[str,
         imported_ids.append(email.id)
         imported += 1
     session.commit()
-    for email_id in imported_ids:
-        try:
-            enqueue_email_analysis(email_id)
-        except Exception:
-            logger.warning("Unable to enqueue email analysis; record remains pending")
+    if get_settings().email_analysis_auto_enqueue:
+        for email_id in imported_ids:
+            try:
+                enqueue_email_analysis(email_id)
+            except Exception:
+                logger.warning("Unable to enqueue email analysis; record remains pending")
     return {"imported": imported, "duplicates": duplicates, "rejected": 0}
