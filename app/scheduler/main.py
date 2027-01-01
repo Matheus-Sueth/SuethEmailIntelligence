@@ -2,7 +2,6 @@ import logging
 from datetime import UTC, datetime
 
 from apscheduler.schedulers.blocking import BlockingScheduler
-
 from sqlmodel import Session, select
 
 from app.config import get_settings
@@ -19,6 +18,7 @@ def enqueue_heartbeat() -> None:
         result_ttl=60,
         failure_ttl=3600,
     )
+
 
 def enqueue_pending_analyses() -> None:
     """Recover analysis jobs that remained pending after a queue outage."""
