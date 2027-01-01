@@ -10,13 +10,15 @@ from sqlmodel import Session, select
 from app.config import get_settings
 from app.core.database import engine
 from app.core.health import check_dependencies
+from app.modules.analysis.conversation_router import router as conversation_router
 from app.modules.analysis.queue import enqueue_email_analysis
 from app.modules.imports.service import MAX_IMPORT_BYTES, import_content
 from app.modules.processing.models import EmailAnalysis, EmailRecord
 
-app = FastAPI(title="Sueth Email Intelligence", version="0.7.0")
+app = FastAPI(title="Sueth Email Intelligence", version="0.8.0")
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 templates = Jinja2Templates(directory="app/templates")
+app.include_router(conversation_router)
 
 TRANSLATIONS = {
     "pt-BR": {
