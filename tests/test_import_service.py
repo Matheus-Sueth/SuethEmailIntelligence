@@ -4,7 +4,12 @@ from app.modules.imports.service import import_content
 from app.modules.processing.models import EmailRecord
 
 
-def test_import_json_persists_and_deduplicates() -> None:
+def test_import_json_persists_and_deduplicates(monkeypatch) -> None:
+    queued: list[str] = []
+    monkeypatch.setattr(
+        "app.modules.imports.service.enqueue_email_analysis",
+        queued.append,
+    )
     engine = create_engine("sqlite://")
     SQLModel.metadata.create_all(engine)
     raw = b'{"from":"Alice <alice@example.com>","subject":"Hello","body":"Text"}'
@@ -16,6 +21,7 @@ def test_import_json_persists_and_deduplicates() -> None:
     assert second == {"imported": 0, "duplicates": 1, "rejected": 0}
     assert len(saved) == 1
     assert saved[0].sender == "alice@example.com"
+    assert queued == [saved[0].id]
 
 
 def test_import_rejects_unsupported_extension() -> None:
