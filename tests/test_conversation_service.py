@@ -58,8 +58,7 @@ def test_conversation_analysis_persists_summary_and_selected_dimensions(monkeypa
         )
         session.commit()
     client = FakeOllamaClient(
-        ['{"summary":"A conversa trata de acesso ao sistema Acme.",'
-         '"classifications":{"client":"Acme"}}']
+        ['{"summary":"A conversa trata de acesso ao sistema Acme.","classifications":{"client":"Acme"}}']
     )
     with Session(engine) as session:
         result = analyze_conversation(session, conversation_id, client=client)
