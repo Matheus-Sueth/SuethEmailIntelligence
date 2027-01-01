@@ -3,7 +3,6 @@ from sqlalchemy import func
 from sqlmodel import Session, select
 
 from app.core.database import get_session
-from app.modules.processing.models import utc_now
 from app.modules.analysis.api_schemas import (
     CategoryDimensionInput,
     ManualCategoryInput,
@@ -14,6 +13,7 @@ from app.modules.processing.models import (
     ConversationCategoryValue,
     EmailConversation,
     EmailRecord,
+    utc_now,
 )
 
 router = APIRouter(prefix="/api/v1", tags=["conversations"])
@@ -143,7 +143,7 @@ def list_conversations(
                     "dimension_key": value.dimension_key,
                     "suggested_value": value.suggested_value,
                     "manual_value": value.manual_value,
-                    "effective_value": value.manual_value or value.suggested_value,
+                    "effective_value": value.manual_value if value.manual_value is not None else value.suggested_value,
                 }
             )
 
@@ -151,7 +151,6 @@ def list_conversations(
         "items": [
             {
                 "id": item.id,
-                "source_conversation_id": item.source_conversation_id,
                 "summary": item.summary,
                 "message_count": counts.get(item.id, 0),
                 "last_analyzed_at": (
