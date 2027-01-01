@@ -14,8 +14,8 @@ from app.modules.processing.models import (
 )
 
 CONVERSATION_PROMPT_VERSION = "1"
-MAX_CONVERSATION_MESSAGES = 8
-MAX_MESSAGE_CHARS = 1400
+MAX_CONVERSATION_MESSAGES = 6
+MAX_MESSAGE_CHARS = 900
 
 
 def _conversation_prompt(
