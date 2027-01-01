@@ -29,7 +29,9 @@ jobs:
           git checkout --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
       - name: Prepare test environment variables
-        run: cp .env.example .env
+        run: |
+          cp .env.example .env
+          echo 'EMAIL_ANALYSIS_AUTO_ENQUEUE=false' >> .env
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -52,7 +54,7 @@ jobs:
         timeout-minutes: 3
         run: |
           curl --fail --silent --show-error http://127.0.0.1:8000/health/ready
-          docker compose exec -T app alembic current | grep '0002'
+          docker compose exec -T app alembic current | grep '0003'
           docker compose exec -T app python -c "from app.core.health import check_dependencies; s=check_dependencies(); assert all(s[k]=='ok' for k in ('mysql','redis','ollama')), s"
           for attempt in $(seq 1 30); do
             if docker compose exec -T redis redis-cli EXISTS service:worker:heartbeat | grep -qx 1; then exit 0; fi
@@ -88,6 +90,57 @@ jobs:
         run: |
           docker compose exec -T ollama ollama pull qwen2.5-coder:3b
           docker compose exec -T app python -c "import httpx; from app.config import get_settings; s=get_settings(); r=httpx.post(s.ollama_url+'/api/generate',json={'model':s.ollama_model,'prompt':'Return the word OK.','stream':False,'options':{'num_ctx':2048,'num_predict':16,'temperature':0}},timeout=300); r.raise_for_status(); d=r.json(); assert d.get('done') and d.get('response','').strip(), d; print('Local inference completed')"
+      - name: Verify asynchronous email analysis pipeline
+        timeout-minutes: 10
+        run: |
+          docker compose exec -T app python - <<'PY'
+          import hashlib
+          import time
+          from sqlmodel import Session
+          from app.core.database import engine
+          from app.modules.analysis.queue import enqueue_email_analysis
+          from app.modules.processing.models import EmailRecord
+
+          with Session(engine) as session:
+              email = EmailRecord(
+                  sender="qa-request@example.test",
+                  subject="Approval required for staging access",
+                  recipients_json=["reviewer@example.test"],
+                  body_text="Please approve access to the staging environment and reply with your decision.",
+                  content_hash=hashlib.sha256(b"v070-analysis-integration").hexdigest(),
+              )
+              session.add(email)
+              session.commit()
+              email_id = email.id
+
+          enqueue_email_analysis(email_id)
+          deadline = time.monotonic() + 480
+          while time.monotonic() < deadline:
+              with Session(engine) as session:
+                  record = session.get(EmailRecord, email_id)
+                  status = record.analysis_status if record else None
+              if status == "COMPLETED":
+                  break
+              if status == "FAILED":
+                  raise SystemExit("Email analysis worker marked the job as failed")
+              time.sleep(3)
+          else:
+              raise SystemExit("Timed out waiting for local email analysis")
+
+          with Session(engine) as session:
+              from sqlmodel import select
+              from app.modules.processing.models import EmailAnalysis
+              result = session.exec(
+                  select(EmailAnalysis).where(EmailAnalysis.email_id == email_id)
+              ).first()
+              assert result is not None
+              assert result.category in {
+                  "incident", "project", "request", "informative",
+                  "notification", "administrative", "ambiguous",
+              }
+              assert result.summary.strip()
+              print("Asynchronous email analysis completed")
+          PY
       - name: Runtime diagnostics
         if: failure()
         run: |
