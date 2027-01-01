@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 from sqlmodel import Session, SQLModel, create_engine
 
 from app.modules.imports.service import import_content
@@ -6,6 +8,10 @@ from app.modules.processing.models import EmailRecord
 
 def test_import_json_persists_and_deduplicates(monkeypatch) -> None:
     queued: list[str] = []
+    monkeypatch.setattr(
+        "app.modules.imports.service.get_settings",
+        lambda: SimpleNamespace(email_analysis_auto_enqueue=True),
+    )
     monkeypatch.setattr(
         "app.modules.imports.service.enqueue_email_analysis",
         queued.append,
