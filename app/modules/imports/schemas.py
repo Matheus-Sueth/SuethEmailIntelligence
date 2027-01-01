@@ -67,8 +67,21 @@ def _record(data: dict[str, Any], raw: bytes) -> dict[str, Any]:
     }
 
 
+def _get_part_text(part: Any) -> str:
+    try:
+        content = part.get_content()
+    except (KeyError, LookupError, UnicodeDecodeError) as exc:
+        raise ValueError("Unsupported or invalid MIME charset") from exc
+    if not isinstance(content, str):
+        raise ValueError("MIME body part is not text")
+    return content
+
+
 def parse_eml(raw: bytes) -> dict[str, Any]:
-    message = BytesParser(policy=policy.default).parsebytes(raw)
+    try:
+        message = BytesParser(policy=policy.default).parsebytes(raw)
+    except (LookupError, UnicodeDecodeError, ValueError) as exc:
+        raise ValueError("Invalid EML message") from exc
     body = ""
     html_body = ""
     if message.is_multipart():
@@ -76,13 +89,13 @@ def parse_eml(raw: bytes) -> dict[str, Any]:
             if part.get_content_disposition() == "attachment":
                 continue
             if part.get_content_type() == "text/plain" and not body:
-                body = part.get_content()
+                body = _get_part_text(part)
             elif part.get_content_type() == "text/html" and not html_body:
-                html_body = part.get_content()
+                html_body = _get_part_text(part)
     elif message.get_content_type() == "text/html":
-        html_body = message.get_content()
+        html_body = _get_part_text(message)
     else:
-        body = message.get_content()
+        body = _get_part_text(message)
     normalized = {
         "message_id": message.get("Message-ID"),
         "subject": str(message.get("Subject") or ""),
