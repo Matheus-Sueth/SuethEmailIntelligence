@@ -83,9 +83,9 @@ def test_parse_json_extracts_conversation_id() -> None:
 
 def test_parse_eml_extracts_supported_conversation_header() -> None:
     raw = (
-        b"From: alice@example.com\\r\\n"
-        b"X-MS-Exchange-Organization-ConversationId: outlook-thread-456\\r\\n"
-        b"Content-Type: text/plain; charset=utf-8\\r\\n\\r\\n"
+        b"From: alice@example.com\r\n"
+        b"X-MS-Exchange-Organization-ConversationId: outlook-thread-456\r\n"
+        b"Content-Type: text/plain; charset=utf-8\r\n\r\n"
         b"Follow-up"
     )
     parsed = parse_eml(raw)
@@ -94,9 +94,9 @@ def test_parse_eml_extracts_supported_conversation_header() -> None:
 
 def test_parse_eml_without_conversation_header_remains_unthreaded() -> None:
     raw = (
-        b"From: alice@example.com\\r\\n"
-        b"Subject: Independent email\\r\\n"
-        b"Content-Type: text/plain; charset=utf-8\\r\\n\\r\\n"
+        b"From: alice@example.com\r\n"
+        b"Subject: Independent email\r\n"
+        b"Content-Type: text/plain; charset=utf-8\r\n\r\n"
         b"Hello"
     )
     parsed = parse_eml(raw)
