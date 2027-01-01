@@ -17,11 +17,12 @@ from app.modules.processing.models import (
 )
 
 router = APIRouter(prefix="/api/v1", tags=["conversations"])
+SESSION_DEPENDENCY = Depends(get_session)
 
 
 @router.get("/category-dimensions")
 def list_category_dimensions(
-    session: Session = Depends(get_session),
+    session: Session = SESSION_DEPENDENCY,
 ) -> dict[str, object]:
     dimensions = session.exec(
         select(CategoryDimension).order_by(CategoryDimension.position, CategoryDimension.key)
