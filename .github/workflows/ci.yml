@@ -59,12 +59,21 @@ jobs:
             sleep 3
           done
           exit 1
-      - name: Verify import API and database persistence
-        timeout-minutes: 3
+      - name: Verify 100-file EML and JSON POC
+        timeout-minutes: 5
         run: |
-          printf '{"from":"CI <ci@example.test>","subject":"Synthetic smoke test","body":"No personal data"}' > /tmp/email.json
-          curl --fail --silent --show-error -X POST --data-binary @/tmp/email.json "http://127.0.0.1:8000/api/v1/imports?filename=ci.json"
-          docker compose exec -T app python -c "from sqlmodel import Session,select; from app.core.database import engine; from app.modules.processing.models import EmailRecord; s=Session(engine); assert s.exec(select(EmailRecord).where(EmailRecord.sender=='ci@example.test')).first(); s.close()"
+          mkdir -p /tmp/email-poc
+          for i in $(seq -w 1 100); do
+            if [ $((10#$i % 2)) -eq 0 ]; then
+              printf 'From: POC %s <poc-%s@example.test>\\r\\nTo: qa@example.test\\r\\nSubject: Synthetic POC %s\\r\\nDate: Tue, 15 Dec 2026 10:00:00 -0300\\r\\nContent-Type: text/plain; charset=utf-8\\r\\n\\r\\nSynthetic email %s' "$i" "$i" "$i" "$i" > "/tmp/email-poc/$i.eml"
+              curl --fail --silent --show-error -X POST --data-binary "@/tmp/email-poc/$i.eml" "http://127.0.0.1:8000/api/v1/imports?filename=$i.eml"
+            else
+              printf '{"from":"POC %s <poc-%s@example.test>","to":["qa@example.test"],"subject":"Synthetic POC %s","date":"2026-12-15T10:00:00-03:00","body":"Synthetic email %s"}' "$i" "$i" "$i" "$i" > "/tmp/email-poc/$i.json"
+              curl --fail --silent --show-error -X POST --data-binary "@/tmp/email-poc/$i.json" "http://127.0.0.1:8000/api/v1/imports?filename=$i.json"
+            fi
+          done
+          docker compose exec -T app python -c "from sqlalchemy import func; from sqlmodel import Session,select; from app.core.database import engine; from app.modules.processing.models import EmailRecord; s=Session(engine); n=s.exec(select(func.count()).select_from(EmailRecord).where(EmailRecord.sender.like('poc-%@example.test'))).one(); assert n==100, f'Expected 100 imported records, got {n}'; s.close()"
+          curl --fail --silent --show-error -X POST --data-binary @/tmp/email-poc/0001.json "http://127.0.0.1:8000/api/v1/imports?filename=0001.json" | grep -q '"duplicates":1'
       - name: Verify persistence across container recreation
         timeout-minutes: 5
         run: |
