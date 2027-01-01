@@ -27,6 +27,7 @@ def test_import_json_persists_and_deduplicates(monkeypatch) -> None:
     assert second == {"imported": 0, "duplicates": 1, "rejected": 0}
     assert len(saved) == 1
     assert saved[0].sender == "alice@example.com"
+    assert saved[0].conversation_id is None
     assert queued == [saved[0].id]
 
 
