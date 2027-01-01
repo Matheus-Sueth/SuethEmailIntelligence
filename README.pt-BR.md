@@ -2,7 +2,7 @@
 
 [English](README.md) · [Documentação oficial no Notion](https://app.notion.com/p/447c06b213568120bcfcd6943138837b?pvs=204)
 
-Aplicação local de inteligência de e-mail, inicialmente para um usuário. **A V0.6.0 estabeleceu a fundação técnica e a V0.6.1 adiciona a importação inicial de arquivos EML/JSON**. Outlook MCP, classificação, resumos e dashboard completo ainda não estão implementados.
+Aplicação local de inteligência de e-mail, inicialmente para um usuário. **A V0.6.0 estabeleceu a fundação técnica e a V0.6.1 adiciona a importação inicial de arquivos EML/JSON. A V0.7.0 está em desenvolvimento, com classificação e resumo local de e-mails.** Outlook MCP, classificação, resumos e dashboard completo ainda não estão implementados.
 
 A importação recebe bytes de um arquivo por `POST /api/v1/imports?filename=mail.eml` (ou `.json`). O limite é 10 MiB por arquivo e 1.000 mensagens por JSON. A CI executa uma POC sintética de 100 arquivos (50 EML e 50 JSON), incluindo deduplicação e persistência após recriação dos containers. Anexos não são extraídos nesta versão.
 
