@@ -34,7 +34,7 @@ def enqueue_pending_analyses() -> None:
     for email_id in pending_ids:
         try:
             enqueue_email_analysis(email_id)
-        except Exception:
+        except (RedisError, DuplicateJobError):
             logging.getLogger(__name__).warning("Unable to dispatch a pending email analysis")
 
 
