@@ -7,7 +7,7 @@ from sqlmodel import Session, select
 from app.config import get_settings
 from app.modules.analysis.queue import enqueue_conversation_analysis, enqueue_email_analysis
 from app.modules.imports.schemas import parse_eml, parse_json
-from app.modules.processing.models import EmailConversation, EmailRecord
+from app.modules.processing.models import EmailConversation, EmailRecord, utc_now
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +55,9 @@ def import_content(session: Session, filename: str, content: bytes) -> dict[str,
                 session.flush()
             conversation_id = conversation.id
 
+        if conversation is not None:
+            conversation.updated_at = utc_now()
+            session.add(conversation)
         email = EmailRecord(**item, conversation_id=conversation_id)
         session.add(email)
         session.flush()
