@@ -21,3 +21,24 @@ Anexos são ignorados, não extraídos. Ainda não há conexão Outlook/MCP nem 
 - O Docker Compose é orientado a localhost, não um serviço público multiusuário.
 - Extração de anexos, Outlook MCP, classificação, sumarização, prompts de IA, rascunhos gerados, OpenAI, Teams MCP e dashboard ainda não estão implementados.
 - A revisão de privacidade/segurança do conteúdo de e-mails armazenado permanece pendente.
+
+
+## V0.7.0 — Núcleo de análise local (em desenvolvimento)
+
+A V0.6.1 foi integrada à main e a CI pós-merge passou integralmente. A V0.7.0 inicia a primeira camada de inteligência local usando Ollama e o modelo padrão `qwen2.5-coder:3b`.
+
+Escopo desta entrega:
+- Classificação inicial em incidente, projeto, solicitação, informativo, notificação, administrativo ou ambíguo.
+- Identificação de cliente apenas com evidência explícita; caso contrário, null.
+- Identificação de necessidade de resposta.
+- Resumo em português brasileiro.
+- Uma chamada consolidada ao modelo por e-mail para limitar CPU/RAM.
+- Execução assíncrona por RQ, com falha isolada da importação e recuperação de itens pendentes pelo Scheduler.
+- Resultado validado por schema e persistido com versão de modelo e prompt.
+- Idempotência por e-mail/modelo/versão do prompt.
+
+A configuração `EMAIL_ANALYSIS_AUTO_ENQUEUE` habilita o agendamento automático (padrão true). A CI desabilita o agendamento em massa durante a POC de 100 arquivos e executa um teste de integração isolado do worker após carregar o modelo. Não representa a configuração padrão de produção.
+
+Fora do escopo: geração de rascunhos, OpenAI, Outlook/Teams MCP, anexos, dashboard completo e retenção granular.
+
+Metas preliminares de qualidade ainda não medidas: categoria correta >=85%; identificação de cliente >=90%; necessidade de resposta >=90% (com precisão/recall separados); fidelidade do resumo >=90%; validade estrutural 100%. A POC de avaliação deverá reservar 30 dos 100 e-mails para validação e registrar latência, RAM, CPU, versão do modelo e prompt.
