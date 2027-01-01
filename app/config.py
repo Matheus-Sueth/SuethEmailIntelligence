@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     redis_url: str = "redis://redis:6379/0"
     ollama_url: str = "http://ollama:11434"
     ollama_model: str = "qwen2.5-coder:3b"
+    email_analysis_auto_enqueue: bool = True
     app_language: str = "pt-BR"
     scheduler_heartbeat_seconds: int = 60
 
