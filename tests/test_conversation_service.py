@@ -37,6 +37,7 @@ def build_database(monkeypatch) -> tuple[object, str, str]:
         session.add(conversation)
         session.commit()
         session.refresh(conversation)
+        conversation_id = conversation.id
         first = EmailRecord(
             conversation_id=conversation.id,
             sender="alice@example.test",
@@ -47,7 +48,8 @@ def build_database(monkeypatch) -> tuple[object, str, str]:
         session.add(first)
         session.commit()
         session.refresh(first)
-    return engine, conversation.id, first.id
+        first_id = first.id
+    return engine, conversation_id, first_id
 
 
 def test_conversation_analysis_persists_summary_and_selected_dimensions(monkeypatch) -> None:
