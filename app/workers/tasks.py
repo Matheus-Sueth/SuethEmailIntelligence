@@ -1,6 +1,10 @@
 from datetime import UTC, datetime
 
+from sqlmodel import Session
+
+from app.core.database import engine
 from app.core.redis import get_redis
+from app.modules.analysis.service import analyze_email
 
 
 def heartbeat() -> dict[str, str]:
@@ -8,12 +12,6 @@ def heartbeat() -> dict[str, str]:
     timestamp = datetime.now(UTC).isoformat()
     get_redis().set("service:worker:heartbeat", timestamp, ex=300)
     return {"status": "ok", "timestamp": timestamp}
-
-
-from sqlmodel import Session
-
-from app.core.database import engine
-from app.modules.analysis.service import analyze_email
 
 
 def analyze_email_task(email_id: str) -> dict[str, str | bool | None]:
