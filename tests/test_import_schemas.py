@@ -101,3 +101,16 @@ def test_parse_eml_without_conversation_header_remains_unthreaded() -> None:
     )
     parsed = parse_eml(raw)
     assert parsed["source_conversation_id"] is None
+
+
+def test_parse_json_rejects_oversized_conversation_identifier() -> None:
+    raw = (
+        b'{"from":"alice@example.com","subject":"Follow-up","body":"Text",'
+        + b'"conversation_id":"' + (b"x" * 513) + b'"}'
+    )
+    try:
+        parse_json(raw)
+    except ValueError as exc:
+        assert "512 characters" in str(exc)
+    else:
+        raise AssertionError("Oversized conversation identifiers must be rejected")
