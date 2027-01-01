@@ -2,12 +2,14 @@ from app.modules.imports.schemas import parse_eml, parse_json
 
 
 def test_parse_eml_normalizes_headers_and_body() -> None:
-    raw = (b"From: Alice Example <ALICE@example.com>\\r\\n"
-           "To: Bob <bob@example.com>\\r\\n"
-           "Subject: Quarterly update\\r\\n"
-           "Date: Tue, 15 Dec 2026 10:00:00 -0300\\r\\n"
-           "Message-ID: <abc@example.com>\\r\\n"
-           "Content-Type: text/plain; charset=utf-8\\r\\n\\r\\nHello there")
+    raw = (
+        b"From: Alice Example <ALICE@example.com>\r\n"
+        b"To: Bob <bob@example.com>\r\n"
+        b"Subject: Quarterly update\r\n"
+        b"Date: Tue, 15 Dec 2026 10:00:00 -0300\r\n"
+        b"Message-ID: <abc@example.com>\r\n"
+        b"Content-Type: text/plain; charset=utf-8\r\n\r\nHello there"
+    )
     parsed = parse_eml(raw)
     assert parsed["sender"] == "alice@example.com"
     assert parsed["recipients_json"] == ["bob@example.com"]
