@@ -3,6 +3,8 @@
 Revision ID: 0004
 Revises: 0003
 """
+from datetime import UTC, datetime
+
 import sqlalchemy as sa
 from alembic import op
 
@@ -65,6 +67,28 @@ def upgrade() -> None:
         "ix_conversation_category_values_dimension_key",
         "conversation_category_values",
         ["dimension_key"],
+    )
+    dimensions = sa.table(
+        "category_dimensions",
+        sa.column("id", sa.String),
+        sa.column("key", sa.String),
+        sa.column("label", sa.String),
+        sa.column("enabled", sa.Boolean),
+        sa.column("position", sa.Integer),
+        sa.column("created_at", sa.DateTime),
+        sa.column("updated_at", sa.DateTime),
+    )
+    now = datetime.now(UTC).replace(tzinfo=None)
+    op.bulk_insert(
+        dimensions,
+        [
+            {"id": "default-client", "key": "client", "label": "Cliente", "enabled": False, "position": 10, "created_at": now, "updated_at": now},
+            {"id": "default-project", "key": "project", "label": "Projeto", "enabled": False, "position": 20, "created_at": now, "updated_at": now},
+            {"id": "default-system", "key": "system", "label": "Sistema", "enabled": False, "position": 30, "created_at": now, "updated_at": now},
+            {"id": "default-priority", "key": "priority", "label": "Prioridade", "enabled": False, "position": 40, "created_at": now, "updated_at": now},
+            {"id": "default-relevance", "key": "relevance", "label": "Relevância", "enabled": False, "position": 50, "created_at": now, "updated_at": now},
+            {"id": "default-owner", "key": "owner", "label": "Responsável", "enabled": False, "position": 60, "created_at": now, "updated_at": now},
+        ],
     )
     op.add_column(
         "email_records",
