@@ -3,6 +3,7 @@ from sqlalchemy import func
 from sqlmodel import Session, select
 
 from app.core.database import get_session
+from app.modules.processing.models import utc_now
 from app.modules.analysis.api_schemas import (
     CategoryDimensionInput,
     ManualCategoryInput,
@@ -54,6 +55,7 @@ def upsert_category_dimension(
     if dimension is None:
         dimension = CategoryDimension(key=dimension_key, label=payload.label)
     dimension.label = payload.label
+    dimension.updated_at = utc_now()
     dimension.enabled = payload.enabled
     dimension.position = payload.position
     session.add(dimension)
@@ -95,6 +97,7 @@ def set_manual_category(
             dimension_key=dimension_key,
         )
     value.manual_value = payload.value
+    value.updated_at = utc_now()
     session.add(value)
     session.commit()
     return {
@@ -102,7 +105,7 @@ def set_manual_category(
         "dimension_key": dimension_key,
         "suggested_value": value.suggested_value,
         "manual_value": value.manual_value,
-        "effective_value": value.manual_value or value.suggested_value,
+        "effective_value": value.manual_value if value.manual_value is not None else value.suggested_value,
     }
 
 
