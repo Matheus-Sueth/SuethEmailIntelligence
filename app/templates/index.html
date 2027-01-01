@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{ language_code }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,17 +8,170 @@
 </head>
 <body>
 <main class="container">
-  <div class="label">V0.6.0 · Foundation</div>
-  <h1>{{ strings.heading }}</h1>
-  <p>{{ strings.intro }}</p>
-  <p><a href="/?lang={{ switch_lang }}">{{ strings.language }}</a></p>
-  <h2>{{ strings.health }}</h2>
-  <ul>
-    <li><a href="/health/live">Liveness</a></li>
-    <li><a href="/health/ready">Readiness</a></li>
-    <li><a href="/health/dependencies">Dependencies</a></li>
-  </ul>
-  <p><a href="https://app.notion.com/p/447c06b213568120bcfcd6943138837b?pvs=204">Notion documentation</a></p>
+  <header class="page-header">
+    <div>
+      <div class="label">V0.7.0 · Local analysis</div>
+      <h1>{{ strings.heading }}</h1>
+      <p>{{ strings.intro }}</p>
+    </div>
+    <a class="language-link" href="/?lang={{ switch_lang }}">{{ strings.language }}</a>
+  </header>
+
+  <section class="panel" aria-labelledby="analysis-heading">
+    <div class="section-header">
+      <div>
+        <h2 id="analysis-heading">{{ strings.analysis_heading }}</h2>
+        <p id="result-count" class="muted">—</p>
+      </div>
+      <button id="refresh-button" type="button">{{ strings.refresh }}</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>{{ strings.subject }}</th>
+            <th>{{ strings.sender }}</th>
+            <th>{{ strings.date }}</th>
+            <th>{{ strings.analysis_status }}</th>
+            <th>{{ strings.category }}</th>
+            <th>{{ strings.client }}</th>
+            <th>{{ strings.response }}</th>
+            <th>{{ strings.summary }}</th>
+            <th>{{ strings.actions }}</th>
+          </tr>
+        </thead>
+        <tbody id="email-rows">
+          <tr><td colspan="9" class="empty">{{ strings.loading }}</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="pagination">
+      <button id="previous-button" type="button" disabled>{{ strings.previous }}</button>
+      <span id="page-label" class="muted"></span>
+      <button id="next-button" type="button" disabled>{{ strings.next }}</button>
+    </div>
+    <p id="notice" class="notice" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="panel health-panel">
+    <h2>{{ strings.health }}</h2>
+    <ul>
+      <li><a href="/health/live">Liveness</a></li>
+      <li><a href="/health/ready">Readiness</a></li>
+      <li><a href="/health/dependencies">Dependencies</a></li>
+    </ul>
+  </section>
+  <footer><a href="https://app.notion.com/p/447c06b213568120bcfcd6943138837b?pvs=204">Notion documentation</a></footer>
 </main>
+<script>
+(() => {
+  const labels = {{ strings | tojson }};
+  const pageSize = 25;
+  let offset = 0;
+  let total = 0;
+  const rows = document.getElementById("email-rows");
+  const notice = document.getElementById("notice");
+
+  function cell(value, fallback = "—") {
+    const td = document.createElement("td");
+    td.textContent = value === null || value === undefined || value === "" ? fallback : String(value);
+    return td;
+  }
+
+  function statusBadge(value) {
+    const td = document.createElement("td");
+    const badge = document.createElement("span");
+    badge.className = "status status-" + String(value || "pending").toLowerCase();
+    badge.textContent = value || "PENDING";
+    td.appendChild(badge);
+    return td;
+  }
+
+  function render(items) {
+    rows.replaceChildren();
+    if (!items.length) {
+      const tr = document.createElement("tr");
+      const td = cell(labels.empty);
+      td.colSpan = 9;
+      td.className = "empty";
+      tr.appendChild(td);
+      rows.appendChild(tr);
+      return;
+    }
+    for (const item of items) {
+      const tr = document.createElement("tr");
+      tr.append(
+        cell(item.subject),
+        cell(item.sender),
+        cell(item.sent_at ? new Date(item.sent_at).toLocaleString() : item.imported_at ? new Date(item.imported_at).toLocaleString() : null),
+        statusBadge(item.analysis_status),
+        cell(item.category),
+        cell(item.client_name),
+        cell(item.needs_response === null ? null : item.needs_response ? labels.yes : labels.no),
+        cell(item.summary)
+      );
+      const actions = document.createElement("td");
+      if (item.analysis_status === "FAILED") {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "retry-button";
+        button.textContent = labels.retry;
+        button.addEventListener("click", () => retry(item.id, button));
+        actions.appendChild(button);
+      } else {
+        actions.textContent = "—";
+      }
+      tr.appendChild(actions);
+      rows.appendChild(tr);
+    }
+  }
+
+  async function load() {
+    notice.textContent = "";
+    rows.innerHTML = '<tr><td colspan="9" class="empty"></td></tr>';
+    rows.firstElementChild.firstElementChild.textContent = labels.loading;
+    try {
+      const response = await fetch("/api/v1/emails?offset=" + offset + "&limit=" + pageSize);
+      if (!response.ok) throw new Error("request failed");
+      const data = await response.json();
+      total = data.total;
+      render(data.items);
+      document.getElementById("result-count").textContent = total + " " + (total === 1 ? "email" : "emails");
+      const currentPage = total ? Math.floor(offset / pageSize) + 1 : 0;
+      const pages = Math.ceil(total / pageSize);
+      document.getElementById("page-label").textContent = currentPage + " / " + pages;
+      document.getElementById("previous-button").disabled = offset === 0;
+      document.getElementById("next-button").disabled = offset + pageSize >= total;
+    } catch (_) {
+      rows.replaceChildren();
+      const tr = document.createElement("tr");
+      const td = cell(labels.error);
+      td.colSpan = 9;
+      td.className = "empty";
+      tr.appendChild(td);
+      rows.appendChild(tr);
+    }
+  }
+
+  async function retry(emailId, button) {
+    button.disabled = true;
+    notice.textContent = "";
+    try {
+      const response = await fetch("/api/v1/emails/" + encodeURIComponent(emailId) + "/analysis/retry", { method: "POST" });
+      if (!response.ok) throw new Error("retry failed");
+      notice.textContent = labels.retry_success;
+      await load();
+    } catch (_) {
+      notice.textContent = labels.retry_error;
+      button.disabled = false;
+    }
+  }
+
+  document.getElementById("refresh-button").addEventListener("click", load);
+  document.getElementById("previous-button").addEventListener("click", () => { offset = Math.max(0, offset - pageSize); load(); });
+  document.getElementById("next-button").addEventListener("click", () => { if (offset + pageSize < total) { offset += pageSize; load(); } });
+  load();
+})();
+</script>
 </body>
 </html>
