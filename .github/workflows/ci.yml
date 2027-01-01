@@ -80,7 +80,7 @@ jobs:
           docker compose exec -T redis redis-cli SET ci:persistence verified
           docker compose down
           docker compose up -d --wait --wait-timeout 180
-          docker compose exec -T app python -c "from sqlmodel import Session,select; from app.core.database import engine; from app.modules.processing.models import EmailRecord; s=Session(engine); assert s.exec(select(func.count()).select_from(EmailRecord).where(EmailRecord.sender.like('poc-%@example.test'))).one()==100; s.close()"
+          docker compose exec -T app python -c "from sqlalchemy import func; from sqlmodel import Session,select; from app.core.database import engine; from app.modules.processing.models import EmailRecord; s=Session(engine); assert s.exec(select(func.count()).select_from(EmailRecord).where(EmailRecord.sender.like('poc-%@example.test'))).one()==100; s.close()"
           docker compose exec -T redis redis-cli GET ci:persistence | grep -qx verified
           curl --fail --silent --show-error http://127.0.0.1:8000/health/ready
       - name: Verify local model inference
