@@ -5,9 +5,9 @@ from rq.exceptions import DuplicateJobError
 from sqlmodel import Session, select
 
 from app.config import get_settings
-from app.modules.analysis.queue import enqueue_email_analysis
+from app.modules.analysis.queue import enqueue_conversation_analysis, enqueue_email_analysis
 from app.modules.imports.schemas import parse_eml, parse_json
-from app.modules.processing.models import EmailRecord
+from app.modules.processing.models import EmailConversation, EmailRecord
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +32,7 @@ def import_content(session: Session, filename: str, content: bytes) -> dict[str,
 
     imported = duplicates = 0
     imported_ids: list[str] = []
+    conversation_triggers: dict[str, str] = {}
     for item in records:
         existing = session.exec(
             select(EmailRecord.id).where(EmailRecord.content_hash == item["content_hash"])
@@ -39,10 +40,29 @@ def import_content(session: Session, filename: str, content: bytes) -> dict[str,
         if existing:
             duplicates += 1
             continue
-        email = EmailRecord(**item)
+
+        source_conversation_id = item.pop("source_conversation_id", None)
+        conversation_id = None
+        if source_conversation_id:
+            conversation = session.exec(
+                select(EmailConversation).where(
+                    EmailConversation.source_conversation_id == source_conversation_id
+                )
+            ).first()
+            if conversation is None:
+                conversation = EmailConversation(source_conversation_id=source_conversation_id)
+                session.add(conversation)
+                session.flush()
+            conversation_id = conversation.id
+
+        email = EmailRecord(**item, conversation_id=conversation_id)
         session.add(email)
+        session.flush()
         imported_ids.append(email.id)
+        if conversation_id:
+            conversation_triggers[conversation_id] = email.id
         imported += 1
+
     session.commit()
     if get_settings().email_analysis_auto_enqueue:
         for email_id in imported_ids:
@@ -50,4 +70,9 @@ def import_content(session: Session, filename: str, content: bytes) -> dict[str,
                 enqueue_email_analysis(email_id)
             except (RedisError, DuplicateJobError):
                 logger.warning("Unable to enqueue email analysis; record remains pending")
+        for conversation_id, trigger_email_id in conversation_triggers.items():
+            try:
+                enqueue_conversation_analysis(conversation_id, trigger_email_id)
+            except (RedisError, DuplicateJobError):
+                logger.warning("Unable to enqueue conversation analysis; conversation remains saved")
     return {"imported": imported, "duplicates": duplicates, "rejected": 0}
