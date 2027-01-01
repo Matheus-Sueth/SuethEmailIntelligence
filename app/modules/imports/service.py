@@ -1,7 +1,12 @@
+import logging
+
 from sqlmodel import Session, select
 
 from app.modules.imports.schemas import parse_eml, parse_json
+from app.modules.analysis.queue import enqueue_email_analysis
 from app.modules.processing.models import EmailRecord
+
+logger = logging.getLogger(__name__)
 
 MAX_IMPORT_BYTES = 10 * 1024 * 1024
 MAX_EMAILS_PER_FILE = 1000
@@ -23,6 +28,7 @@ def import_content(session: Session, filename: str, content: bytes) -> dict[str,
         raise ValueError("A JSON file may contain at most 1000 emails")
 
     imported = duplicates = 0
+    imported_ids: list[str] = []
     for item in records:
         existing = session.exec(
             select(EmailRecord.id).where(EmailRecord.content_hash == item["content_hash"])
@@ -30,7 +36,14 @@ def import_content(session: Session, filename: str, content: bytes) -> dict[str,
         if existing:
             duplicates += 1
             continue
-        session.add(EmailRecord(**item))
+        email = EmailRecord(**item)
+        session.add(email)
+        imported_ids.append(email.id)
         imported += 1
     session.commit()
+    for email_id in imported_ids:
+        try:
+            enqueue_email_analysis(email_id)
+        except Exception:
+            logger.warning("Unable to enqueue email analysis; record remains pending")
     return {"imported": imported, "duplicates": duplicates, "rejected": 0}
