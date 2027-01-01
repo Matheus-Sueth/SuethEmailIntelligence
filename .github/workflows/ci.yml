@@ -28,7 +28,9 @@ jobs:
           git fetch --no-tags --depth=1 origin "$SOURCE_SHA"
           git checkout --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
-      - name: Prepare test environment variables\n        run: cp .env.example .env\n      - uses: actions/setup-python@v5
+      - name: Prepare test environment variables\n        run: cp .env.example .env\n      - name: Prepare test environment variables
+        run: cp .env.example .env
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Install dependencies
@@ -79,6 +81,7 @@ jobs:
       - name: Runtime diagnostics
         if: failure()
         run: |
+          test -f .env || cp .env.example .env
           docker compose ps -a
           docker compose logs --tail=80
       - name: Stop test environment
