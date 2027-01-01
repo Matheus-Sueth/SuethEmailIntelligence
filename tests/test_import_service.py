@@ -43,8 +43,6 @@ def test_import_rejects_unsupported_extension() -> None:
 
 
 def test_import_links_messages_to_one_conversation_and_queues_summary(monkeypatch) -> None:
-    from types import SimpleNamespace
-
     from sqlmodel import select
 
     queued_emails: list[str] = []
