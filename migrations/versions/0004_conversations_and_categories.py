@@ -18,7 +18,7 @@ def upgrade() -> None:
     op.create_table(
         "email_conversations",
         sa.Column("id", sa.String(length=36), primary_key=True),
-        sa.Column("source_conversation_id", sa.String(length=998), nullable=False),
+        sa.Column("source_conversation_id", sa.String(length=512), nullable=False),
         sa.Column("summary", sa.Text(), nullable=True),
         sa.Column("summary_model", sa.String(length=128), nullable=True),
         sa.Column("summary_prompt_version", sa.String(length=32), nullable=True),
