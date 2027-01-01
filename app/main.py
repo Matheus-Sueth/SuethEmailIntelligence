@@ -7,7 +7,7 @@ from sqlmodel import Session
 from app.config import get_settings
 from app.core.database import engine
 from app.core.health import check_dependencies
-from app.modules.imports.service import import_content
+from app.modules.imports.service import MAX_IMPORT_BYTES, import_content
 
 app = FastAPI(title="Sueth Email Intelligence", version="0.6.1")
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
@@ -65,9 +65,13 @@ async def import_emails(
     request: Request,
     filename: str = Query(min_length=1, max_length=255),
 ) -> dict[str, int]:
-    content = await request.body()
+    content = bytearray()
+    async for chunk in request.stream():
+        if len(content) + len(chunk) > MAX_IMPORT_BYTES:
+            raise HTTPException(status_code=413, detail="File exceeds the 10 MiB import limit")
+        content.extend(chunk)
     try:
         with Session(engine) as session:
-            return import_content(session, filename, content)
+            return import_content(session, filename, bytes(content))
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
