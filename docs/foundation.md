@@ -15,7 +15,7 @@ Anexos são ignorados, não extraídos. Ainda não há conexão Outlook/MCP nem 
 ## Limitações e pendências
 
 - Os pesos do modelo devem ser baixados explicitamente no volume Ollama.
-- A CI valida Compose, executa os seis serviços, verifica a migration, realiza importação sintética pela API, confirma persistência após recriação dos containers e executa inferência local. Isso não substitui a POC funcional com 100 arquivos reais/sintéticos variados.
+- A CI executa uma POC sintética de 100 arquivos individuais (50 EML e 50 JSON), confere 100 registros no MySQL, verifica deduplicação, recria os seis containers e confirma persistência MySQL/Redis, além de executar inferência local com Qwen2.5-Coder 3B. Essa massa sintética valida o caminho técnico, mas não substitui a avaliação com amostras representativas anonimizadas nem medições na máquina de destino.
 - Ainda não há medições de desempenho no computador de destino.
 - As faixas de dependências Python e tags de imagens Docker precisam de lock/digest pinning antes de uma release destinada a deployments externos reproduzíveis.
 - O Docker Compose é orientado a localhost, não um serviço público multiusuário.
