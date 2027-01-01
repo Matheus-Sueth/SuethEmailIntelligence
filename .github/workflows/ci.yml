@@ -28,7 +28,7 @@ jobs:
           git fetch --no-tags --depth=1 origin "$SOURCE_SHA"
           git checkout --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
-      - name: Prepare test environment variables\n        run: cp .env.example .env\n      - name: Prepare test environment variables
+      - name: Prepare test environment variables
         run: cp .env.example .env
       - uses: actions/setup-python@v5
         with:
@@ -42,9 +42,7 @@ jobs:
       - name: Unit tests
         run: pytest -q
       - name: Validate Docker Compose
-        run: |
-          cp .env.example .env
-          docker compose config --quiet
+        run: docker compose config --quiet
       - name: Start six-container foundation
         timeout-minutes: 15
         run: |
@@ -54,23 +52,26 @@ jobs:
         timeout-minutes: 3
         run: |
           curl --fail --silent --show-error http://127.0.0.1:8000/health/ready
-          docker compose exec -T app alembic current | grep '0001'
+          docker compose exec -T app alembic current | grep '0002'
           docker compose exec -T app python -c "from app.core.health import check_dependencies; s=check_dependencies(); assert all(s[k]=='ok' for k in ('mysql','redis','ollama')), s"
           for attempt in $(seq 1 30); do
-            if docker compose exec -T redis redis-cli EXISTS service:worker:heartbeat | grep -qx 1; then
-              exit 0
-            fi
+            if docker compose exec -T redis redis-cli EXISTS service:worker:heartbeat | grep -qx 1; then exit 0; fi
             sleep 3
           done
           exit 1
+      - name: Verify import API and database persistence
+        timeout-minutes: 3
+        run: |
+          printf '{"from":"CI <ci@example.test>","subject":"Synthetic smoke test","body":"No personal data"}' > /tmp/email.json
+          curl --fail --silent --show-error -X POST --data-binary @/tmp/email.json "http://127.0.0.1:8000/api/v1/imports?filename=ci.json"
+          docker compose exec -T app python -c "from sqlmodel import Session,select; from app.core.database import engine; from app.modules.processing.models import EmailRecord; s=Session(engine); assert s.exec(select(EmailRecord).where(EmailRecord.sender=='ci@example.test')).first(); s.close()"
       - name: Verify persistence across container recreation
         timeout-minutes: 5
         run: |
-          docker compose exec -T app python -c "from app.core.database import engine; from app.modules.processing.models import ProcessingJob; from sqlmodel import Session; s=Session(engine); s.add(ProcessingJob(id='ci-persistence',job_type='smoke')); s.commit(); s.close()"
           docker compose exec -T redis redis-cli SET ci:persistence verified
           docker compose down
           docker compose up -d --wait --wait-timeout 180
-          docker compose exec -T app python -c "from app.core.database import engine; from app.modules.processing.models import ProcessingJob; from sqlmodel import Session; s=Session(engine); assert s.get(ProcessingJob,'ci-persistence') is not None; s.close()"
+          docker compose exec -T app python -c "from sqlmodel import Session,select; from app.core.database import engine; from app.modules.processing.models import EmailRecord; s=Session(engine); assert s.exec(select(EmailRecord).where(EmailRecord.sender=='ci@example.test')).first(); s.close()"
           docker compose exec -T redis redis-cli GET ci:persistence | grep -qx verified
           curl --fail --silent --show-error http://127.0.0.1:8000/health/ready
       - name: Verify local model inference
@@ -86,4 +87,5 @@ jobs:
           docker compose logs --tail=80
       - name: Stop test environment
         if: always()
-        run: |\n          if [ -f .env ]; then docker compose down -v --remove-orphans; fi
+        run: |
+          if [ -f .env ]; then docker compose down -v --remove-orphans; fi
