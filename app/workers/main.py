@@ -6,7 +6,7 @@ from app.core.redis import QUEUE_NAMES, get_redis
 
 def main() -> None:
     worker = Worker(list(QUEUE_NAMES), connection=get_redis(), serializer=JSONSerializer)
-    worker.work()
+    worker.work(with_scheduler=True)
 
 
 if __name__ == "__main__":
