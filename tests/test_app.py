@@ -14,11 +14,11 @@ def test_home_pt_br() -> None:
     with TestClient(app) as client:
         response = client.get("/?lang=pt-BR")
     assert response.status_code == 200
-    assert "Fundação técnica" in response.text
+    assert "Importação inicial de arquivos EML e JSON" in response.text
 
 
 def test_home_en_us() -> None:
     with TestClient(app) as client:
         response = client.get("/?lang=en-US")
     assert response.status_code == 200
-    assert "Technical foundation" in response.text
+    assert "Initial EML and JSON file import" in response.text
