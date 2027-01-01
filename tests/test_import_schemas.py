@@ -70,3 +70,34 @@ def test_parse_eml_ignores_non_text_top_level_payload() -> None:
     parsed = parse_eml(raw)
     assert parsed["body_text"] == ""
     assert parsed["subject"] == "Attachment only"
+
+
+def test_parse_json_extracts_conversation_id() -> None:
+    raw = (
+        b'{"from":"alice@example.com","subject":"Follow-up",'
+        b'"body":"Second message","conversation_id":"outlook-thread-123"}'
+    )
+    parsed = parse_json(raw)
+    assert parsed[0]["source_conversation_id"] == "outlook-thread-123"
+
+
+def test_parse_eml_extracts_supported_conversation_header() -> None:
+    raw = (
+        b"From: alice@example.com\\r\\n"
+        b"X-MS-Exchange-Organization-ConversationId: outlook-thread-456\\r\\n"
+        b"Content-Type: text/plain; charset=utf-8\\r\\n\\r\\n"
+        b"Follow-up"
+    )
+    parsed = parse_eml(raw)
+    assert parsed["source_conversation_id"] == "outlook-thread-456"
+
+
+def test_parse_eml_without_conversation_header_remains_unthreaded() -> None:
+    raw = (
+        b"From: alice@example.com\\r\\n"
+        b"Subject: Independent email\\r\\n"
+        b"Content-Type: text/plain; charset=utf-8\\r\\n\\r\\n"
+        b"Hello"
+    )
+    parsed = parse_eml(raw)
+    assert parsed["source_conversation_id"] is None
