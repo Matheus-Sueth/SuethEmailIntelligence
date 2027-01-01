@@ -73,5 +73,5 @@ async def import_emails(
     try:
         with Session(engine) as session:
             return import_content(session, filename, bytes(content))
-    except ValueError as exc:
+    except (TypeError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
