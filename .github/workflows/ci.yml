@@ -170,11 +170,16 @@ jobs:
                   content_hash="e" * 64,
               )
               session.add_all([first, second])
-              session.add(
-                  CategoryDimension(
+              dimension = session.exec(
+                  select(CategoryDimension).where(CategoryDimension.key == "client")
+              ).first()
+              if dimension is None:
+                  dimension = CategoryDimension(
                       key="client", label="Client", enabled=True, position=10
                   )
-              )
+              else:
+                  dimension.enabled = True
+              session.add(dimension)
               session.commit()
               conversation_id = conversation.id
               latest_email_id = second.id
