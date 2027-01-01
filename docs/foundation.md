@@ -1,15 +1,23 @@
-# Foundation V0.6.0
+# Fundação técnica V0.6.0 e importação V0.6.1
 
-This repository is public; sensitive business rules, architecture decisions and acceptance evidence are maintained in [Notion](https://app.notion.com/p/447c06b213568120bcfcd6943138837b?pvs=204).
+Este repositório é público. Regras de negócio sensíveis, decisões de arquitetura e evidências de aceite são mantidas no [Notion](https://app.notion.com/p/447c06b213568120bcfcd6943138837b?pvs=204).
 
-Implemented in this branch: Python project, FastAPI liveness/readiness/dependency endpoints, simple bilingual status page, SQLModel model and first Alembic migration, Redis/RQ worker with JSON serialization, APScheduler heartbeat, six Compose services, optional NVIDIA GPU override, Docker health checks, tests and CI.
+## Fundação V0.6.0
 
-Not yet implemented: Outlook MCP, EML/JSON import, real email queues, user authentication, attachment processing, classifications, AI prompts, generated drafts, OpenAI, Teams MCP, client-facing dashboard or full bilingual UI.
+Implementados: projeto Python, endpoints FastAPI de liveness/readiness/dependências, página bilíngue de status, modelos SQLModel e primeira migration Alembic, worker Redis/RQ com serialização JSON, heartbeat APScheduler, seis serviços Compose, override opcional para GPU NVIDIA, health checks Docker, testes e CI.
 
-## Known gaps
+## Importação inicial V0.6.1
 
-- Model weights must be downloaded explicitly into Ollama volume.
-- CI does not exercise live MySQL/Redis/Ollama; Docker end-to-end acceptance must be run locally.
-- No runtime performance measurements on the target computer.
-- Python dependency ranges and Docker image tags require lock/digest pinning before a release intended for reproducible external deployments.
-- Docker Compose deployment is localhost-oriented and not a public multiuser service.
+Implementados: parsing EML com o pacote padrão `email`, parsing JSON como objeto ou lista, normalização de datas para UTC, normalização de remetente/destinatários, fallback HTML para texto, deduplicação por fingerprint SHA-256, limite de arquivo de 10 MiB, limite de 1.000 mensagens por JSON, modelo SQLModel `EmailRecord`, migration Alembic `0002` e endpoint de corpo bruto `POST /api/v1/imports?filename=...`.
+
+Anexos são ignorados, não extraídos. Ainda não há conexão Outlook/MCP nem processamento por IA. O contrato JSON é intencionalmente simples e será ampliado após revisão de arquivos de exemplo.
+
+## Limitações e pendências
+
+- Os pesos do modelo devem ser baixados explicitamente no volume Ollama.
+- A CI executa uma POC sintética de 100 arquivos individuais (50 EML e 50 JSON), confere 100 registros no MySQL, verifica deduplicação, recria os seis containers e confirma persistência MySQL/Redis, além de executar inferência local com Qwen2.5-Coder 3B. Essa massa sintética valida o caminho técnico, mas não substitui a avaliação com amostras representativas anonimizadas nem medições na máquina de destino.
+- Ainda não há medições de desempenho no computador de destino.
+- As faixas de dependências Python e tags de imagens Docker precisam de lock/digest pinning antes de uma release destinada a deployments externos reproduzíveis.
+- O Docker Compose é orientado a localhost, não um serviço público multiusuário.
+- Extração de anexos, Outlook MCP, classificação, sumarização, prompts de IA, rascunhos gerados, OpenAI, Teams MCP e dashboard ainda não estão implementados.
+- A revisão de privacidade/segurança do conteúdo de e-mails armazenado permanece pendente.

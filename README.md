@@ -2,7 +2,7 @@
 
 [Português](README.pt-BR.md) · [Documentation hub (Notion)](https://app.notion.com/p/447c06b213568120bcfcd6943138837b?pvs=204)
 
-Local-first, single-user email intelligence. **Version 0.6.0 is the project foundation**: the Outlook connector, email imports, classification, summaries, and dashboard are not implemented yet.
+Local-first, single-user email intelligence. **Version 0.6.0 established the project foundation; V0.6.1 adds initial EML/JSON import**: the Outlook connector, classification, summaries, and dashboard are not implemented yet. Import accepts raw file bytes via `POST /api/v1/imports?filename=mail.eml` (or `.json`).
 
 ## Architecture
 

@@ -2,7 +2,9 @@
 
 [English](README.md) · [Documentação oficial no Notion](https://app.notion.com/p/447c06b213568120bcfcd6943138837b?pvs=204)
 
-Aplicação de inteligência de e-mail local, inicialmente para um usuário. **A V0.6.0 é apenas a fundação técnica**: Outlook MCP, importação EML/JSON, classificação, resumos e dashboard completo ainda não estão implementados.
+Aplicação local de inteligência de e-mail, inicialmente para um usuário. **A V0.6.0 estabeleceu a fundação técnica e a V0.6.1 adiciona a importação inicial de arquivos EML/JSON**. Outlook MCP, classificação, resumos e dashboard completo ainda não estão implementados.
+
+A importação recebe bytes de um arquivo por `POST /api/v1/imports?filename=mail.eml` (ou `.json`). O limite é 10 MiB por arquivo e 1.000 mensagens por JSON. A CI executa uma POC sintética de 100 arquivos (50 EML e 50 JSON), incluindo deduplicação e persistência após recriação dos containers. Anexos não são extraídos nesta versão.
 
 ## Stack
 
@@ -28,7 +30,7 @@ ruff check .
 pytest -q
 ```
 
-A CI valida Python e Compose, mas não executa o modelo nem testa seis containers. É necessária homologação local na máquina de destino.
+A CI valida Python, Compose, os seis containers, migration, importação sintética, persistência MySQL/Redis após recriação dos containers e inferência local do modelo. Ainda é necessária homologação na máquina de destino e avaliação de desempenho com a configuração real.
 
 O **Notion é a fonte de verdade** para regras de negócio, arquitetura, roadmap e evidências. Não publique e-mails, anexos, credenciais ou logs reais no GitHub. O MCP Outlook continua em investigação. OpenAI e rascunhos automáticos estão fora do MVP.
 

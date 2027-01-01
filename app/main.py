@@ -1,25 +1,28 @@
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from sqlmodel import Session
 
 from app.config import get_settings
+from app.core.database import engine
 from app.core.health import check_dependencies
+from app.modules.imports.service import MAX_IMPORT_BYTES, import_content
 
-app = FastAPI(title="Sueth Email Intelligence", version="0.6.0")
+app = FastAPI(title="Sueth Email Intelligence", version="0.6.1")
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 templates = Jinja2Templates(directory="app/templates")
 
 TRANSLATIONS = {
     "pt-BR": {
         "heading": "Sueth Email Intelligence",
-        "intro": "Fundação técnica V0.6.0. Importação de e-mails e IA ainda não disponíveis.",
+        "intro": "Importação inicial de arquivos EML e JSON disponível.",
         "health": "Status dos serviços",
         "language": "English",
     },
     "en-US": {
         "heading": "Sueth Email Intelligence",
-        "intro": "Technical foundation V0.6.0. Email imports and AI are not available yet.",
+        "intro": "Initial EML and JSON file import is available.",
         "health": "Service status",
         "language": "Português",
     },
@@ -55,3 +58,20 @@ def ready() -> dict[str, object]:
 @app.get("/health/dependencies")
 def dependencies() -> dict[str, object]:
     return {"dependencies": check_dependencies()}
+
+
+@app.post("/api/v1/imports")
+async def import_emails(
+    request: Request,
+    filename: str = Query(min_length=1, max_length=255),
+) -> dict[str, int]:
+    content = bytearray()
+    async for chunk in request.stream():
+        if len(content) + len(chunk) > MAX_IMPORT_BYTES:
+            raise HTTPException(status_code=413, detail="File exceeds the 10 MiB import limit")
+        content.extend(chunk)
+    try:
+        with Session(engine) as session:
+            return import_content(session, filename, bytes(content))
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
