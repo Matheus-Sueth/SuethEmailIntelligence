@@ -1,4 +1,5 @@
 from fastapi.testclient import TestClient
+from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
 
 from app.main import app
@@ -6,7 +7,11 @@ from app.modules.processing.models import EmailAnalysis, EmailRecord
 
 
 def build_test_database(monkeypatch):
-    engine = create_engine("sqlite://")
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
     SQLModel.metadata.create_all(engine)
     monkeypatch.setattr("app.main.engine", engine)
     return engine
