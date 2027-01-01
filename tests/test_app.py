@@ -14,6 +14,7 @@ def build_test_database(monkeypatch):
     )
     SQLModel.metadata.create_all(engine)
     monkeypatch.setattr("app.main.engine", engine)
+    monkeypatch.setattr("app.core.database.engine", engine)
     return engine
 
 
@@ -141,3 +142,87 @@ def test_retry_returns_not_found(monkeypatch) -> None:
     with TestClient(app) as client:
         response = client.post("/api/v1/emails/missing/analysis/retry")
     assert response.status_code == 404
+
+
+def test_category_dimension_can_be_configured(monkeypatch) -> None:
+    build_test_database(monkeypatch)
+    with TestClient(app) as client:
+        response = client.put(
+            "/api/v1/category-dimensions/client",
+            json={"label": "Cliente", "enabled": True, "position": 10},
+        )
+        listed = client.get("/api/v1/category-dimensions")
+
+    assert response.status_code == 200
+    assert response.json()["enabled"] is True
+    assert listed.status_code == 200
+    assert listed.json()["items"][0]["key"] == "client"
+
+
+def test_manual_category_override_is_returned_as_effective_value(monkeypatch) -> None:
+    engine = build_test_database(monkeypatch)
+    from app.modules.processing.models import (
+        CategoryDimension,
+        ConversationCategoryValue,
+        EmailConversation,
+    )
+
+    with Session(engine) as session:
+        conversation = EmailConversation(source_conversation_id="manual-thread")
+        session.add(conversation)
+        session.add(
+            CategoryDimension(key="client", label="Cliente", enabled=True, position=10)
+        )
+        session.commit()
+        session.refresh(conversation)
+        session.add(
+            ConversationCategoryValue(
+                conversation_id=conversation.id,
+                dimension_key="client",
+                suggested_value="Acme",
+            )
+        )
+        session.commit()
+        conversation_id = conversation.id
+
+    with TestClient(app) as client:
+        response = client.put(
+            f"/api/v1/conversations/{conversation_id}/categories/client",
+            json={"value": "Cliente revisado"},
+        )
+
+    assert response.status_code == 200
+    assert response.json()["suggested_value"] == "Acme"
+    assert response.json()["manual_value"] == "Cliente revisado"
+    assert response.json()["effective_value"] == "Cliente revisado"
+
+
+def test_list_conversations_never_exposes_message_body(monkeypatch) -> None:
+    engine = build_test_database(monkeypatch)
+    from app.modules.processing.models import EmailConversation
+
+    with Session(engine) as session:
+        conversation = EmailConversation(
+            source_conversation_id="private-thread",
+            summary="Resumo sem conteúdo integral.",
+        )
+        session.add(conversation)
+        session.commit()
+        session.refresh(conversation)
+        session.add(
+            EmailRecord(
+                conversation_id=conversation.id,
+                subject="Assunto privado",
+                sender="sender@example.test",
+                body_text="CORPO PRIVADO NÃO DEVE SER EXPOSTO",
+                content_hash="e" * 64,
+            )
+        )
+        session.commit()
+
+    with TestClient(app) as client:
+        response = client.get("/api/v1/conversations")
+
+    assert response.status_code == 200
+    assert response.json()["items"][0]["message_count"] == 1
+    assert "CORPO PRIVADO" not in response.text
