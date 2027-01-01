@@ -27,6 +27,7 @@ class EmailConversation(SQLModel, table=True):
     summary: str | None = Field(default=None, sa_type=Text)
     summary_model: str | None = Field(default=None, max_length=128)
     summary_prompt_version: str | None = Field(default=None, max_length=32)
+    last_analyzed_message_id: str | None = Field(default=None, max_length=36)
     last_analyzed_at: datetime | None = Field(default=None)
     created_at: datetime = Field(default_factory=utc_now)
     updated_at: datetime = Field(default_factory=utc_now)
