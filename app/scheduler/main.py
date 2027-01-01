@@ -6,6 +6,7 @@ from apscheduler.schedulers.blocking import BlockingScheduler
 from app.config import get_settings
 from sqlmodel import Session, select
 
+from app.config import get_settings
 from app.core.database import engine
 from app.core.redis import get_queue
 from app.modules.analysis.queue import enqueue_email_analysis
@@ -24,6 +25,8 @@ def enqueue_heartbeat() -> None:
 
 def enqueue_pending_analyses() -> None:
     """Recover analysis jobs that remained pending after a queue outage."""
+    if not get_settings().email_analysis_auto_enqueue:
+        return
     with Session(engine) as session:
         pending_ids = session.exec(
             select(EmailRecord.id)
