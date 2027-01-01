@@ -2,6 +2,8 @@ import logging
 from datetime import UTC, datetime
 
 from apscheduler.schedulers.blocking import BlockingScheduler
+from redis.exceptions import RedisError
+from rq.exceptions import DuplicateJobError
 from sqlmodel import Session, select
 
 from app.config import get_settings
