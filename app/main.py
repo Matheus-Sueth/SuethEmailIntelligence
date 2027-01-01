@@ -1,30 +1,77 @@
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import FastAPI, HTTPException, Query, Request, status
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from sqlmodel import Session
+from redis.exceptions import RedisError
+from rq.exceptions import DuplicateJobError
+from sqlalchemy import func
+from sqlmodel import Session, select
 
 from app.config import get_settings
 from app.core.database import engine
 from app.core.health import check_dependencies
+from app.modules.analysis.queue import enqueue_email_analysis
 from app.modules.imports.service import MAX_IMPORT_BYTES, import_content
+from app.modules.processing.models import EmailAnalysis, EmailRecord
 
-app = FastAPI(title="Sueth Email Intelligence", version="0.6.1")
+app = FastAPI(title="Sueth Email Intelligence", version="0.7.0")
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 templates = Jinja2Templates(directory="app/templates")
 
 TRANSLATIONS = {
     "pt-BR": {
         "heading": "Sueth Email Intelligence",
-        "intro": "Importação inicial de arquivos EML e JSON disponível.",
+        "intro": "Inteligência local para organizar e compreender seus e-mails.",
         "health": "Status dos serviços",
         "language": "English",
+        "analysis_heading": "Análises de e-mail",
+        "refresh": "Atualizar",
+        "subject": "Assunto",
+        "sender": "Remetente",
+        "date": "Data",
+        "analysis_status": "Status da análise",
+        "category": "Categoria",
+        "client": "Cliente",
+        "response": "Precisa responder",
+        "summary": "Resumo",
+        "actions": "Ações",
+        "retry": "Reprocessar",
+        "loading": "Carregando mensagens...",
+        "empty": "Nenhum e-mail importado ainda.",
+        "yes": "Sim",
+        "no": "Não",
+        "error": "Não foi possível carregar os e-mails.",
+        "retry_error": "Não foi possível solicitar o reprocessamento.",
+        "retry_success": "Reprocessamento solicitado.",
+        "previous": "Anterior",
+        "next": "Próxima",
     },
     "en-US": {
         "heading": "Sueth Email Intelligence",
-        "intro": "Initial EML and JSON file import is available.",
+        "intro": "Local intelligence to organize and understand your emails.",
         "health": "Service status",
         "language": "Português",
+        "analysis_heading": "Email analyses",
+        "refresh": "Refresh",
+        "subject": "Subject",
+        "sender": "Sender",
+        "date": "Date",
+        "analysis_status": "Analysis status",
+        "category": "Category",
+        "client": "Client",
+        "response": "Needs response",
+        "summary": "Summary",
+        "actions": "Actions",
+        "retry": "Retry",
+        "loading": "Loading emails...",
+        "empty": "No emails imported yet.",
+        "yes": "Yes",
+        "no": "No",
+        "error": "Unable to load emails.",
+        "retry_error": "Unable to request analysis retry.",
+        "retry_success": "Retry requested.",
+        "previous": "Previous",
+        "next": "Next",
     },
 }
 
@@ -37,7 +84,11 @@ def home(request: Request, lang: str | None = None) -> HTMLResponse:
     return templates.TemplateResponse(
         request=request,
         name="index.html",
-        context={"strings": TRANSLATIONS[selected], "switch_lang": "en-US" if selected == "pt-BR" else "pt-BR"},
+        context={
+            "strings": TRANSLATIONS[selected],
+            "switch_lang": "en-US" if selected == "pt-BR" else "pt-BR",
+            "language_code": selected,
+        },
     )
 
 
@@ -75,3 +126,75 @@ async def import_emails(
             return import_content(session, filename, bytes(content))
     except (TypeError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/v1/emails")
+def list_emails(
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=25, ge=1, le=100),
+    analysis_status: str | None = Query(default=None, pattern="^(PENDING|PROCESSING|COMPLETED|FAILED)$"),
+) -> dict[str, object]:
+    with Session(engine) as session:
+        statement = select(EmailRecord)
+        count_statement = select(func.count()).select_from(EmailRecord)
+        if analysis_status:
+            statement = statement.where(EmailRecord.analysis_status == analysis_status)
+            count_statement = count_statement.where(EmailRecord.analysis_status == analysis_status)
+        total = session.exec(count_statement).one()
+        records = session.exec(
+            statement.order_by(EmailRecord.imported_at.desc()).offset(offset).limit(limit)
+        ).all()
+        record_ids = [record.id for record in records]
+        analyses = session.exec(
+            select(EmailAnalysis)
+            .where(EmailAnalysis.email_id.in_(record_ids))
+            .order_by(EmailAnalysis.created_at.desc())
+        ).all() if record_ids else []
+        latest_analysis: dict[str, EmailAnalysis] = {}
+        for analysis in analyses:
+            latest_analysis.setdefault(analysis.email_id, analysis)
+
+        items = []
+        for record in records:
+            analysis = latest_analysis.get(record.id)
+            items.append({
+                "id": record.id,
+                "subject": record.subject,
+                "sender": record.sender,
+                "sent_at": record.sent_at.isoformat() if record.sent_at else None,
+                "imported_at": record.imported_at.isoformat(),
+                "analysis_status": record.analysis_status,
+                "category": analysis.category if analysis else None,
+                "client_name": analysis.client_name if analysis else None,
+                "needs_response": analysis.needs_response if analysis else None,
+                "summary": analysis.summary if analysis else None,
+            })
+    return {"items": items, "total": total, "offset": offset, "limit": limit}
+
+
+@app.post("/api/v1/emails/{email_id}/analysis/retry", status_code=status.HTTP_202_ACCEPTED)
+def retry_email_analysis(email_id: str) -> dict[str, str]:
+    with Session(engine) as session:
+        email = session.get(EmailRecord, email_id)
+        if email is None:
+            raise HTTPException(status_code=404, detail="Email not found")
+        if email.analysis_status != "FAILED":
+            raise HTTPException(
+                status_code=409,
+                detail=f"Only failed analyses can be retried; current status: {email.analysis_status}",
+            )
+        email.analysis_status = "PENDING"
+        session.add(email)
+        session.commit()
+
+    try:
+        enqueue_email_analysis(email_id, retry_failed=True)
+    except (RedisError, DuplicateJobError) as exc:
+        with Session(engine) as session:
+            email = session.get(EmailRecord, email_id)
+            if email is not None and email.analysis_status == "PENDING":
+                email.analysis_status = "FAILED"
+                session.add(email)
+                session.commit()
+        raise HTTPException(status_code=503, detail="Analysis queue is unavailable") from exc
+    return {"email_id": email_id, "status": "PENDING"}
