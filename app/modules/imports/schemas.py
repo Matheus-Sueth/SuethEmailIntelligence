@@ -1,10 +1,10 @@
+import json
 from datetime import UTC, datetime
 from email import policy
 from email.parser import BytesParser
 from email.utils import getaddresses, parsedate_to_datetime
 from hashlib import sha256
 from html.parser import HTMLParser
-import json
 from typing import Any
 
 
