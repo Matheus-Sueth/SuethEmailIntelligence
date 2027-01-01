@@ -1,10 +1,13 @@
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
-from fastapi.staticfiles import StaticFiles\nfrom sqlmodel import Session
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from sqlmodel import Session
 
 from app.config import get_settings
-from app.core.database import engine\nfrom app.core.health import check_dependencies\nfrom app.modules.imports.service import import_content
+from app.core.database import engine
+from app.core.health import check_dependencies
+from app.modules.imports.service import import_content
 
 app = FastAPI(title="Sueth Email Intelligence", version="0.6.1")
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
