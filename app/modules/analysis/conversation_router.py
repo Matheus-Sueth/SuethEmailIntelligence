@@ -44,7 +44,7 @@ def list_category_dimensions(
 def upsert_category_dimension(
     key: str,
     payload: CategoryDimensionInput,
-    session: Session = Depends(get_session),
+    session: Session = SESSION_DEPENDENCY,
 ) -> dict[str, object]:
     try:
         dimension_key = validate_dimension_key(key)
@@ -75,7 +75,7 @@ def set_manual_category(
     conversation_id: str,
     dimension_key: str,
     payload: ManualCategoryInput,
-    session: Session = Depends(get_session),
+    session: Session = SESSION_DEPENDENCY,
 ) -> dict[str, object]:
     conversation = session.get(EmailConversation, conversation_id)
     if conversation is None:
@@ -114,7 +114,7 @@ def set_manual_category(
 def list_conversations(
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=25, ge=1, le=100),
-    session: Session = Depends(get_session),
+    session: Session = SESSION_DEPENDENCY,
 ) -> dict[str, object]:
     total = session.exec(select(func.count()).select_from(EmailConversation)).one()
     conversations = session.exec(
