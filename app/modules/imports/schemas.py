@@ -73,7 +73,7 @@ def _get_part_text(part: Any) -> str:
     except (KeyError, LookupError, UnicodeDecodeError) as exc:
         raise ValueError("Unsupported or invalid MIME charset") from exc
     if not isinstance(content, str):
-        raise ValueError("MIME body part is not text")
+        raise TypeError("MIME body part is not text")
     return content
 
 
