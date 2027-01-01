@@ -56,11 +56,17 @@ def _record(data: dict[str, Any], raw: bytes) -> dict[str, Any]:
     if isinstance(body, list):
         body = "\n".join(str(item) for item in body)
     sender_addresses = _addresses(str(sender))
+    source_conversation_id = str(
+        data.get("conversation_id")
+        or data.get("conversationId")
+        or data.get("thread_id")
+        or ""
+    ).strip() or None
+    if source_conversation_id and len(source_conversation_id) > 512:
+        raise ValueError("Conversation identifier exceeds 512 characters")
     return {
         "message_id": str(data.get("message_id") or data.get("messageId") or "").strip() or None,
-        "source_conversation_id": str(
-            data.get("conversation_id") or data.get("conversationId") or data.get("thread_id") or ""
-        ).strip() or None,
+        "source_conversation_id": source_conversation_id,
         "subject": str(data.get("subject") or "").strip(),
         "sender": sender_addresses[0] if sender_addresses else "",
         "recipients_json": _addresses(recipients if isinstance(recipients, list) else str(recipients)),
