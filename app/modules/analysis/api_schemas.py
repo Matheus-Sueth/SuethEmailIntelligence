@@ -1,6 +1,6 @@
 import re
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class CategoryDimensionInput(BaseModel):
@@ -15,6 +15,13 @@ class ManualCategoryInput(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     value: str | None = Field(default=None, max_length=255)
+
+    @field_validator("value", mode="before")
+    @classmethod
+    def empty_value_is_none(cls, value: str | None) -> str | None:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
 
 
 def validate_dimension_key(value: str) -> str:
