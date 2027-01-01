@@ -1,6 +1,6 @@
 # ADR 0002 — Núcleo de análise local de e-mails (V0.7.0)
 
-- **Status:** Proposta para implementação
+- **Status:** Implementado em branch; aguardando homologação complementar e merge
 - **Data:** 2027-01-01
 - **Issue:** [#3 — Email classification and summarization core](https://github.com/Matheus-Sueth/SuethEmailIntelligence/issues/3)
 
@@ -53,7 +53,7 @@ Metas preliminares — ainda não medidas:
 
 Registrar para cada benchmark a versão do código, modelo, prompt, massa, parâmetros, latência, uso de RAM/CPU, falhas e limitações.
 
-## Critérios de aceite técnicos
+## API e interface incluídas na evolução complementar\n\n- `GET /api/v1/emails` retorna listagem paginada (25 padrão, máximo 100), status e resultado mais recente, sem expor o corpo original.\n- `POST /api/v1/emails/{email_id}/analysis/retry` permite reprocessar apenas itens `FAILED`; demais estados retornam conflito.\n- A tela inicial apresenta tabela bilíngue com status, categoria, cliente, necessidade de resposta e resumo, com paginação e ação de reprocessamento.\n- Reprocessamento remove o job anterior da FailedJobRegistry antes de enfileirar novamente, mantendo chave idempotente.\n\n## Critérios de aceite técnicos
 
 - Testes unitários com cliente Ollama mockado.
 - Teste de integração worker → Ollama local → persistência.
