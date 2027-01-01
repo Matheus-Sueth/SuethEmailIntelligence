@@ -94,7 +94,7 @@ def parse_eml(raw: bytes) -> dict[str, Any]:
                 html_body = _get_part_text(part)
     elif message.get_content_type() == "text/html":
         html_body = _get_part_text(message)
-    else:
+    elif message.get_content_type() == "text/plain":
         body = _get_part_text(message)
     normalized = {
         "message_id": message.get("Message-ID"),
