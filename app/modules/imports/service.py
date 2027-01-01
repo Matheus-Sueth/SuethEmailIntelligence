@@ -1,5 +1,7 @@
 import logging
 
+from redis.exceptions import RedisError
+from rq.exceptions import DuplicateJobError
 from sqlmodel import Session, select
 
 from app.config import get_settings
@@ -46,6 +48,6 @@ def import_content(session: Session, filename: str, content: bytes) -> dict[str,
         for email_id in imported_ids:
             try:
                 enqueue_email_analysis(email_id)
-            except Exception:
+            except (RedisError, DuplicateJobError):
                 logger.warning("Unable to enqueue email analysis; record remains pending")
     return {"imported": imported, "duplicates": duplicates, "rejected": 0}
