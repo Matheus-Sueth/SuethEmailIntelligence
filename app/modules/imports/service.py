@@ -42,6 +42,7 @@ def import_content(session: Session, filename: str, content: bytes) -> dict[str,
             continue
 
         source_conversation_id = item.pop("source_conversation_id", None)
+        conversation = None
         conversation_id = None
         if source_conversation_id:
             conversation = session.exec(
