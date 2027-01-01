@@ -33,3 +33,27 @@ def test_parse_json_rejects_invalid_payload() -> None:
         assert "Invalid" in str(exc)
     else:
         raise AssertionError("Invalid JSON must be rejected")
+
+
+def test_parse_eml_extracts_html_when_plain_text_is_missing() -> None:
+    raw = (
+        b"From: sender@example.com\\r\\n"
+        b"Content-Type: text/html; charset=utf-8\\r\\n\\r\\n"
+        b"<html><body><p>Hello</p><p>World</p></body></html>"
+    )
+    parsed = parse_eml(raw)
+    assert parsed["body_text"] == "Hello\\nWorld"
+
+
+def test_parse_eml_rejects_unknown_charset() -> None:
+    raw = (
+        b"From: sender@example.com\\r\\n"
+        b"Content-Type: text/plain; charset=x-unknown-charset\\r\\n\\r\\n"
+        b"Hello"
+    )
+    try:
+        parse_eml(raw)
+    except ValueError as exc:
+        assert "charset" in str(exc)
+    else:
+        raise AssertionError("Unknown MIME charset must be rejected")
