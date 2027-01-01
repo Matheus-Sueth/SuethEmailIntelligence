@@ -20,6 +20,7 @@ def upgrade() -> None:
         sa.Column("summary", sa.Text(), nullable=True),
         sa.Column("summary_model", sa.String(length=128), nullable=True),
         sa.Column("summary_prompt_version", sa.String(length=32), nullable=True),
+        sa.Column("last_analyzed_message_id", sa.String(length=36), nullable=True),
         sa.Column("last_analyzed_at", sa.DateTime(), nullable=True),
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
