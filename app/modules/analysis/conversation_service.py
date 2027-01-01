@@ -78,7 +78,7 @@ def analyze_conversation(
         return {
             "summary": conversation.summary,
             "classifications": {
-                value.dimension_key: value.manual_value or value.suggested_value
+                value.dimension_key: value.manual_value if value.manual_value is not None else value.suggested_value
                 for value in values
             },
         }
