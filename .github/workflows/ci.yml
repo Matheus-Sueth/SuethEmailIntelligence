@@ -54,7 +54,7 @@ jobs:
         timeout-minutes: 3
         run: |
           curl --fail --silent --show-error http://127.0.0.1:8000/health/ready
-          docker compose exec -T app alembic current | grep '0003'
+          docker compose exec -T app alembic current | grep '0004'
           docker compose exec -T app python -c "from app.core.health import check_dependencies; s=check_dependencies(); assert all(s[k]=='ok' for k in ('mysql','redis','ollama')), s"
           for attempt in $(seq 1 30); do
             if docker compose exec -T redis redis-cli EXISTS service:worker:heartbeat | grep -qx 1; then exit 0; fi
@@ -140,6 +140,69 @@ jobs:
               }
               assert result.summary.strip()
               print("Asynchronous email analysis completed")
+          PY
+      - name: Verify conversation grouping and local summary
+        timeout-minutes: 10
+        run: |
+          docker compose exec -T app python - <<'PY'
+          import time
+          from sqlmodel import Session, select
+          from app.core.database import engine
+          from app.modules.analysis.queue import enqueue_conversation_analysis
+          from app.modules.processing.models import CategoryDimension, EmailConversation, EmailRecord, ConversationCategoryValue
+
+          with Session(engine) as session:
+              conversation = EmailConversation(source_conversation_id="ci-conversation-thread")
+              session.add(conversation)
+              session.flush()
+              first = EmailRecord(
+                  conversation_id=conversation.id,
+                  sender="qa-user@example.test",
+                  subject="Access request",
+                  body_text="Please grant access to the staging environment for the Acme project.",
+                  content_hash="f" * 64,
+              )
+              second = EmailRecord(
+                  conversation_id=conversation.id,
+                  sender="qa-agent@example.test",
+                  subject="Re: Access request",
+                  body_text="We can grant access after approval from the project owner.",
+                  content_hash="e" * 64,
+              )
+              session.add_all([first, second])
+              session.add(
+                  CategoryDimension(
+                      key="client", label="Client", enabled=True, position=10
+                  )
+              )
+              session.commit()
+              conversation_id = conversation.id
+              latest_email_id = second.id
+
+          enqueue_conversation_analysis(conversation_id, latest_email_id)
+          deadline = time.monotonic() + 480
+          while time.monotonic() < deadline:
+              with Session(engine) as session:
+                  conversation = session.get(EmailConversation, conversation_id)
+                  completed = bool(
+                      conversation
+                      and conversation.summary
+                      and conversation.last_analyzed_message_id == latest_email_id
+                  )
+              if completed:
+                  break
+              time.sleep(3)
+          else:
+              raise SystemExit("Timed out waiting for conversation analysis")
+
+          with Session(engine) as session:
+              values = session.exec(
+                  select(ConversationCategoryValue).where(
+                      ConversationCategoryValue.conversation_id == conversation_id
+                  )
+              ).all()
+              assert any(value.dimension_key == "client" for value in values)
+              print("Conversation summary and configured dimension persisted")
           PY
       - name: Runtime diagnostics
         if: failure()
