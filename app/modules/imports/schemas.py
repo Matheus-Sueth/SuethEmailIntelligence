@@ -22,7 +22,7 @@ class _TextExtractor(HTMLParser):
 def _html_to_text(value: str) -> str:
     parser = _TextExtractor()
     parser.feed(value)
-    return "\\n".join(parser.parts)
+    return "\n".join(parser.parts)
 
 
 def _parse_datetime(value: str | None) -> datetime | None:
@@ -54,11 +54,12 @@ def _record(data: dict[str, Any], raw: bytes) -> dict[str, Any]:
     if not body and data.get("html"):
         body = _html_to_text(str(data["html"]))
     if isinstance(body, list):
-        body = "\\n".join(str(item) for item in body)
+        body = "\n".join(str(item) for item in body)
+    sender_addresses = _addresses(str(sender))
     return {
         "message_id": str(data.get("message_id") or data.get("messageId") or "").strip() or None,
         "subject": str(data.get("subject") or "").strip(),
-        "sender": _addresses(str(sender))[0] if _addresses(str(sender)) else "",
+        "sender": sender_addresses[0] if sender_addresses else "",
         "recipients_json": _addresses(recipients if isinstance(recipients, list) else str(recipients)),
         "sent_at": _parse_datetime(str(data.get("date") or data.get("sent_at") or "")),
         "body_text": str(body).strip(),
@@ -101,4 +102,7 @@ def parse_json(raw: bytes) -> list[dict[str, Any]]:
     entries = payload if isinstance(payload, list) else [payload]
     if not entries or any(not isinstance(item, dict) for item in entries):
         raise ValueError("JSON must contain an object or a list of email objects")
-    return [_record(item, json.dumps(item, ensure_ascii=False, sort_keys=True).encode()) for item in entries]
+    return [
+        _record(item, json.dumps(item, ensure_ascii=False, sort_keys=True).encode())
+        for item in entries
+    ]
