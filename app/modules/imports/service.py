@@ -2,9 +2,9 @@ import logging
 
 from sqlmodel import Session, select
 
-from app.modules.imports.schemas import parse_eml, parse_json
 from app.config import get_settings
 from app.modules.analysis.queue import enqueue_email_analysis
+from app.modules.imports.schemas import parse_eml, parse_json
 from app.modules.processing.models import EmailRecord
 
 logger = logging.getLogger(__name__)
