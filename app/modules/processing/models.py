@@ -27,7 +27,7 @@ class EmailRecord(SQLModel, table=True):
     subject: str = Field(default="", sa_type=Text)
     sender: str = Field(default="", max_length=320, index=True)
     recipients_json: list[str] = Field(default_factory=list, sa_type=JSON)
-    sent_at: datetime | None = Field(default=None)
+    sent_at: datetime | None = Field(default=None, index=True)
     body_text: str = Field(default="", sa_type=Text)
     content_hash: str = Field(index=True, unique=True, max_length=64)
     imported_at: datetime = Field(default_factory=utc_now)
