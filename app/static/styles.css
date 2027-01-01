@@ -42,3 +42,12 @@ footer { padding: 1rem 0; font-size: .85rem; }
   .page-header { align-items: flex-start; flex-direction: column; }
   .panel { padding: .8rem; }
 }
+
+
+.dimension-list { display: flex; flex-wrap: wrap; gap: .7rem 1.2rem; }
+.dimension-option { display: inline-flex; align-items: center; gap: .5rem; color: #d9e3ef; cursor: pointer; }
+.dimension-option input { accent-color: #8fbdff; width: 1rem; height: 1rem; }
+.category-editor { display: grid; grid-template-columns: minmax(90px, auto) minmax(120px, 1fr) auto; align-items: center; gap: .5rem; margin: .4rem 0; }
+.category-editor label { color: #a9bdd6; font-size: .8rem; }
+.category-editor input { min-width: 0; border: 1px solid #40516b; border-radius: 7px; padding: .45rem .55rem; background: #10151f; color: #ebf1fa; font: inherit; }
+.category-editor button { padding: .4rem .55rem; font-size: .8rem; }
