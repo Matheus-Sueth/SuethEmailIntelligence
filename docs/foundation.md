@@ -42,3 +42,14 @@ A configuração `EMAIL_ANALYSIS_AUTO_ENQUEUE` habilita o agendamento automátic
 Fora do escopo: geração de rascunhos, OpenAI, Outlook/Teams MCP, anexos, dashboard completo e retenção granular.
 
 Metas preliminares de qualidade ainda não medidas: categoria correta >=85%; identificação de cliente >=90%; necessidade de resposta >=90% (com precisão/recall separados); fidelidade do resumo >=90%; validade estrutural 100%. A POC de avaliação deverá reservar 30 dos 100 e-mails para validação e registrar latência, RAM, CPU, versão do modelo e prompt.
+
+
+## V0.8.0 — Inteligência de conversas (em desenvolvimento)
+
+A V0.8.0 inicia a consolidação de mensagens em conversas, utilizando somente identificadores de thread fornecidos pela origem. JSON aceita `conversation_id`, `conversationId` e `thread_id`; EML aceita cabeçalhos de Conversation ID conhecidos. Mensagens sem identificador permanecem individuais e não são agrupadas por heurística.
+
+A migration `0004` adiciona conversas, vínculo opcional em e-mails, dimensões configuráveis e valores sugeridos/manuais. Dimensões iniciais: cliente, projeto, sistema, prioridade, relevância e responsável, todas desabilitadas até seleção do usuário.
+
+O resumo consolidado e as classificações são processados localmente via Ollama/RQ. Para respeitar a máquina limitada, a análise usa no máximo seis mensagens recentes, até 900 caracteres de corpo por mensagem, contexto 2048 e uma inferência consolidada por atualização da conversa. Correções manuais são preservadas quando a IA atualiza sugestões.
+
+A V0.8.0 não sincroniza categorias com Outlook, não usa Outlook MCP, não chama OpenAI e não analisa anexos. Homologação funcional com e-mails profissionais reais ocorrerá apenas na V1.0.0.

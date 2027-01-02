@@ -1,6 +1,6 @@
 # ADR 0002 — Núcleo de análise local de e-mails (V0.7.0)
 
-- **Status:** Implementado em branch; aguardando homologação complementar e merge
+- **Status:** Integrado à main (V0.7.0); homologação funcional adiada para V1.0.0
 - **Data:** 2027-01-01
 - **Issue:** [#3 — Email classification and summarization core](https://github.com/Matheus-Sueth/SuethEmailIntelligence/issues/3)
 

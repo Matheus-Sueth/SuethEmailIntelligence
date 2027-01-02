@@ -10,13 +10,15 @@ from sqlmodel import Session, select
 from app.config import get_settings
 from app.core.database import engine
 from app.core.health import check_dependencies
+from app.modules.analysis.conversation_router import router as conversation_router
 from app.modules.analysis.queue import enqueue_email_analysis
 from app.modules.imports.service import MAX_IMPORT_BYTES, import_content
 from app.modules.processing.models import EmailAnalysis, EmailRecord
 
-app = FastAPI(title="Sueth Email Intelligence", version="0.7.0")
+app = FastAPI(title="Sueth Email Intelligence", version="0.8.0")
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 templates = Jinja2Templates(directory="app/templates")
+app.include_router(conversation_router)
 
 TRANSLATIONS = {
     "pt-BR": {
@@ -25,6 +27,14 @@ TRANSLATIONS = {
         "health": "Status dos serviços",
         "language": "English",
         "analysis_heading": "Análises de e-mail",
+        "conversation_heading": "Conversas",
+        "messages": "Mensagens",
+        "dimensions_heading": "Dimensões de classificação",
+        "dimension_help": "Selecione quais informações a IA deve identificar nas conversas.",
+        "conversations_empty": "Nenhuma conversa identificada ainda.",
+        "save_category": "Salvar",
+        "saved": "Salvo.",
+        "save_error": "Não foi possível salvar.",
         "refresh": "Atualizar",
         "subject": "Assunto",
         "sender": "Remetente",
@@ -52,6 +62,14 @@ TRANSLATIONS = {
         "health": "Service status",
         "language": "Português",
         "analysis_heading": "Email analyses",
+        "conversation_heading": "Conversations",
+        "messages": "Messages",
+        "dimensions_heading": "Classification dimensions",
+        "dimension_help": "Choose which information the AI should identify in conversations.",
+        "conversations_empty": "No conversations identified yet.",
+        "save_category": "Save",
+        "saved": "Saved.",
+        "save_error": "Unable to save.",
         "refresh": "Refresh",
         "subject": "Subject",
         "sender": "Sender",
